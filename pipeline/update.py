@@ -108,7 +108,8 @@ def register(reg, fixtures, now):
         i = max(range(3), key=lambda k: f["market"][k])
         reg.append(dict(id=f["id"], lg=f["lg"], league=f["league"], country=f["country"], date=f["date"], ko=f["ko"], home=f["home"], away=f["away"],
                         created=now.isoformat(), big=f["market"][i] >= .73,
-                        pick=dict(i=i, label=[f["home"], "Nul", f["away"]][i], p=f["market"][i], odds=f["odds"][i]),
+                        pick=dict(i=i, label=[f["home"], "Nul", f["away"]][i], p=f["market"][i], odds=f["odds"][i],
+                                  best=(f.get("max") or f["odds"])[i]), lam=f.get("lam"),
                         signal=f["signal"], sure=f.get("sure"), dc=f["model"], result=None, void=False))
         added += 1
     return added
@@ -216,6 +217,9 @@ def stats(reg):
     out = dict(pick=stat([(x["pick"]["odds"], x["result"]["pick"]) for x in done]),
                signal=stat([(x["signal"]["odds"], x["result"]["signal"]) for x in done if x["signal"]]),
                big=stat([(x["pick"]["odds"], x["result"]["pick"]) for x in done if x["big"]]), leagues=[])
+    bb = [x for x in done if x["pick"].get("best")]
+    out["pick_best"] = stat([(x["pick"]["best"], x["result"]["pick"]) for x in bb])
+    out["pick_same"] = stat([(x["pick"]["odds"], x["result"]["pick"]) for x in bb])
     su = [x for x in done if x.get("sure") and x["result"].get("sure") is not None]
     out["sure"] = dict(stat([(x["sure"]["odds"] or 1 / x["sure"]["p"], x["result"]["sure"]) for x in su]), expected=sum(x["sure"]["p"] for x in su) / len(su) if su else None)
     for lg in sorted({x["league"] for x in done}):

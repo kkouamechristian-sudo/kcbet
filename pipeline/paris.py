@@ -35,16 +35,36 @@ def probs(lh, la, rho, home, away):
     return out
 
 
+ADJ = {}  # correction par type de pari, apprise sur les resultats reels
+
+
+def calibrate(reg, min_n=50):
+    """Rapport reussite reelle / reussite annoncee par type de pari le plus sur, borne entre 0,85 et 1,05."""
+    by = {}
+    for x in reg:
+        r, s = x.get("result"), x.get("sure")
+        if r and s and r.get("sure") is not None:
+            n, ann, obs = by.get(s["code"], (0, 0.0, 0))
+            by[s["code"]] = (n + 1, ann + s.get("p0", s["p"]), obs + (1 if r["sure"] else 0))
+    out = {}
+    for c, (n, ann, obs) in by.items():
+        if n >= min_n and ann > 0:
+            out[c] = dict(n=n, announced=ann / n, observed=obs / n, factor=max(.85, min(1.05, obs / ann)))
+    return out
+
+
 def sure(lh, la, rho, home, away, odds=None, ou=None, cap=.86):
-    """Pari le plus probable parmi ceux qui restent un vrai pari (probabilite <= cap, soit une cote juste >= 1,16)."""
-    P = probs(lh, la, rho, home, away)
+    """Pari le plus probable parmi ceux qui restent un vrai pari (probabilite <= cap, soit une cote juste >= 1,16).
+    Les probabilites sont corrigees par type de pari quand les resultats reels montrent un ecart."""
+    raw = probs(lh, la, rho, home, away)
+    P = {c: (lab, min(.99, p * ADJ[c]["factor"]) if c in ADJ else p) for c, (lab, p) in raw.items()}
     c, (lab, p) = max(((k, v) for k, v in P.items() if v[1] <= cap), key=lambda kv: kv[1][1])
     real = None
     if odds and c in ("1", "X", "2"):
         real = odds["1X2".index(c)]
     if ou and ou[0] and ou[1] and c in ("O2.5", "U2.5"):
         real = ou[0] if c == "O2.5" else ou[1]
-    return dict(code=c, label=lab, p=p, odds=real)
+    return dict(code=c, label=lab, p=p, p0=raw[c][1], odds=real, adj=c in ADJ)
 
 
 def wins(code, hg, ag):

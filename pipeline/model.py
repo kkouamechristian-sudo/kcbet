@@ -419,6 +419,11 @@ def main():
                        odds=None, max=None, market=p["pk"], model=p["pk"], xg=[p["lh"], p["la"]], o25=p["o25"], btts=p["btts"], score=p["score"],
                        signal=None, thin=min(seen[lg][r["home"]], seen[lg][r["away"]]) < 10, ao25=None, au25=None))
     import paris, intl
+    rp = os.path.join(DC_PATH, "..", "site", "data", "registre.json")
+    if os.path.exists(rp):
+        with open(rp, encoding="utf-8") as f:
+            paris.ADJ = paris.calibrate(json.load(f))
+    print("correction par type de pari", {k: round(v["factor"], 3) for k, v in paris.ADJ.items()})
     for f in fx:
         f["sure"] = paris.sure(f["lam"][0], f["lam"][1], f["rho"], f["home"], f["away"], odds=f["odds"], ou=(f["ao25"], f["au25"]))
     ifx, itest = intl.fixtures(DATA, today)
@@ -440,7 +445,7 @@ def main():
     lab = lambda z: f"20{z[:2]}-{z[2:]}"
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dc_test.json"), encoding="utf-8") as f:
         dc = json.load(f)
-    out = dict(dc=dc, intl_test=itest, fetched=FETCHED, test_label=lab(SEASONS[-1]), first_label=lab(SEASONS[0]), mid_label=lab(SEASONS[1]), first_eval=f"20{SEASONS[1][:2]}", weight=b, metrics=res, table=table, calib=calib, fixtures=fx, last_result=now.strftime("%Y-%m-%d"),
+    out = dict(dc=dc, intl_test=itest, code_calib=paris.ADJ, fetched=FETCHED, test_label=lab(SEASONS[-1]), first_label=lab(SEASONS[0]), mid_label=lab(SEASONS[1]), first_eval=f"20{SEASONS[1][:2]}", weight=b, metrics=res, table=table, calib=calib, fixtures=fx, last_result=now.strftime("%Y-%m-%d"),
                n_matches=len(ms), n_pred=len(preds), n_xg=sum(m["hx"] is not None for m in ms),
                params=dict(half_life=HALF_LIFE, xg_w=XG_W, prior_k=PRIOR_K, rho=RHO))
     with open(OUT, "w", encoding="utf-8") as f:

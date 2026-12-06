@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 <style>html,body{margin:0}</style>
 <script>try{var t=localStorage.getItem("kc-theme");if(!t&&matchMedia("(prefers-color-scheme: light)").matches)t="light";document.documentElement.setAttribute("data-theme",t||"dark")}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
 </head>
@@ -84,11 +84,12 @@
       <h2>Générer un ticket</h2>
       <p class="lead">Le générateur choisit les paris les plus probables parmi les types cochés, un seul par match et au plus deux par championnat, jusqu'à la cote visée. Il affiche la vraie chance de gain.</p>
       <div class="formgrid">
-        <label class="field">Cote visée<input id="g-target" type="text" inputmode="decimal" value="2" list="g-cotes" autocomplete="off" aria-describedby="g-msg"><datalist id="g-cotes"><option value="1,5"><option value="2"><option value="3"><option value="5"><option value="10"><option value="20"><option value="50"><option value="100"></datalist></label>
+        <label class="field">Cote visée<span class="pair"><select id="g-tmode" aria-label="Mode de la cote visée"><option value="manual" selected>Choisir</option><option value="auto">Automatique</option></select><input id="g-target" type="text" inputmode="decimal" value="2" list="g-cotes" autocomplete="off" aria-describedby="g-msg"><datalist id="g-cotes"><option value="1,5"><option value="2"><option value="3"><option value="5"><option value="10"><option value="20"><option value="50"><option value="100"></datalist></span></label>
         <label class="field">Période<select id="g-period"><option value="0">Aujourd'hui</option><option value="1" selected>Aujourd'hui et demain</option><option value="2">3 jours</option><option value="6">7 jours</option></select></label>
 
-        <label class="field">Nombre de sélections<select id="g-max"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>12</option><option>15</option><option>20</option><option>25</option><option>30</option></select></label>
+        <label class="field">Nombre de sélections<select id="g-max"><option value="auto">Automatique</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>12</option><option>15</option><option>20</option><option>25</option><option>30</option></select></label>
         <label class="field">Compétitions<select id="g-scope"><option value="all">Toutes</option><option value="clubs">Clubs seulement</option><option value="top">5 grands championnats</option></select></label>
+        <label class="field">Paris utilisés<select id="g-pool"><option value="all" selected>Types cochés ci-dessous</option><option value="sure">Paris les plus sûrs seulement</option><option value="big">Gros favoris seulement</option></select></label>
       </div>
       <div class="field">Types de paris <span class="chips" id="g-types"><button class="chip" type="button" data-gt="__all">Tout cocher</button><button class="chip" type="button" data-gt="__none">Tout décocher</button><button class="chip" type="button" data-gt="Résultat" aria-pressed="true">Résultat</button><button class="chip" type="button" data-gt="Double chance" aria-pressed="true">Double chance</button><button class="chip" type="button" data-gt="Remboursé si nul" aria-pressed="true">Remboursé si nul</button><button class="chip" type="button" data-gt="Total de buts" aria-pressed="true">Total de buts</button><button class="chip" type="button" data-gt="Buts par équipe" aria-pressed="true">Buts par équipe</button><button class="chip" type="button" data-gt="Les deux équipes marquent" aria-pressed="true">Les deux équipes marquent</button><button class="chip" type="button" data-gt="Handicap" aria-pressed="true">Handicap</button><button class="chip" type="button" data-gt="Écart de buts" aria-pressed="false">Écart de buts</button><button class="chip" type="button" data-gt="Résultat et buts" aria-pressed="false">Résultat et buts</button><button class="chip" type="button" data-gt="Résultat et les deux marquent" aria-pressed="false">Résultat et les deux marquent</button><button class="chip" type="button" data-gt="Clean sheet" aria-pressed="false">Clean sheet</button><button class="chip" type="button" data-gt="Buts pair ou impair" aria-pressed="false">Buts pair ou impair</button><button class="chip" type="button" data-gt="Total exact" aria-pressed="false">Total exact</button><button class="chip" type="button" data-gt="Score exact" aria-pressed="false">Score exact</button><button class="chip" type="button" data-gt="Mi-temps" aria-pressed="false">Mi-temps</button><button class="chip" type="button" data-gt="2e mi-temps" aria-pressed="false">2e mi-temps</button><button class="chip" type="button" data-gt="Mi-temps / fin de match" aria-pressed="false">Mi-temps / fin de match</button><button class="chip" type="button" data-gt="Corners (total)" aria-pressed="false">Corners (total)</button><button class="chip" type="button" data-gt="Cartons (total)" aria-pressed="false">Cartons (total)</button></span></div>
       <div class="chips"><button class="act" id="g-run" type="button">Générer le ticket</button><button class="ghost" id="g-again" type="button">Autre ticket</button></div>
@@ -199,7 +200,7 @@
 </div>
 
 <script>
-var BUILD="20";
+var BUILD="21";
 fetch("data/app.json",{cache:"no-cache"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
   window.KC=d;["config.js","i18n.js","markets.js","app.js","live.js","hero.js","ads.js","account.js"].forEach(function(u){var s=document.createElement("script");s.src=u+"?v="+BUILD+"-"+encodeURIComponent(d.generated);s.async=false;document.body.appendChild(s)});
 }).catch(function(){var h=document.querySelector("h1");if(h)h.textContent="Données indisponibles pour le moment. Réessayez dans un instant."});

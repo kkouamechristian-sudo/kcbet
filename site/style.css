@@ -246,3 +246,6 @@ footer a{color:var(--accent)}
 .join-x:focus-visible{outline:2px solid var(--accent)}
 .tool-acc{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .tool-acc:hover,.tool-acc:focus-visible{background:var(--accent);color:var(--on-accent);filter:brightness(1.08)}
+.pair{display:flex;gap:6px;min-width:0}
+.pair select{flex:0 0 auto;width:auto}
+.pair input{flex:1 1 auto;min-width:0}

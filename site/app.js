@@ -136,14 +136,14 @@ let genUsed=new Set();
 const SURE_GROUP={"1":"Résultat","X":"Résultat","2":"Résultat","1X":"Double chance","X2":"Double chance","12":"Double chance","O1.5":"Total de buts","O2.5":"Total de buts","U2.5":"Total de buts","U3.5":"Total de buts","BTTS":"Les deux équipes marquent","NOBTTS":"Les deux équipes marquent","HS":"Buts par équipe","AS":"Buts par équipe"};
 function genSync(){const auto=$("g-tmode").value==="auto";$("g-target").hidden=auto;const t=$("g-types").closest(".field");if(t)t.style.opacity=$("g-pool").value==="big"?.45:1}
 $("g-tmode").addEventListener("change",genSync);$("g-pool").addEventListener("change",genSync);
-function genCands(period,types,scope,pool){
+function genCands(period,types,scope,pool,legMin=0){
   const t0=new Date();t0.setHours(0,0,0,0);const now=Date.now(),cands=[];
   for(const f of D.fixtures){const ko=new Date(f.ko).getTime();if(ko<now+6e5||(ko-t0)/864e5>=period+1)continue;
     if(scope==="top"&&!f.top)continue;if(scope==="clubs"&&f.intl)continue;if(genUsed.has(f.key)||!f.lam)continue;
     const rows=[];
-    if(pool==="big"){if(big(f)){const i=f.market.indexOf(Math.max(...f.market));rows.push({f,label:"Résultat : "+[f.home,"Nul",f.away][i],p:f.market[i],o:f.odds[i],est:false})}}
-    else if(pool==="sure"){const u=f.sure;if(u&&(!types.length||types.includes(SURE_GROUP[u.code]))){const o=u.odds||Math.max(1.01,(1/u.p)*.93);if(o>=1.04)rows.push({f,label:"Plus sûr : "+u.label,p:u.p,o,est:!u.odds})}}
-    else for(const g of allMarkets(f))if(types.includes(g.t))g.rows.forEach(([l,p],k)=>{if(p<.3||p>.96)return;
+    if(pool==="big"){if(big(f)){const i=f.market.indexOf(Math.max(...f.market));if(f.market[i]>=legMin)rows.push({f,label:"Résultat : "+[f.home,"Nul",f.away][i],p:f.market[i],o:f.odds[i],est:false})}}
+    else if(pool==="sure"){const u=f.sure;if(u&&u.p>=legMin&&(!types.length||types.includes(SURE_GROUP[u.code]))){const o=u.odds||Math.max(1.01,(1/u.p)*.93);if(o>=1.04)rows.push({f,label:"Plus sûr : "+u.label,p:u.p,o,est:!u.odds})}}
+    else for(const g of allMarkets(f))if(types.includes(g.t))g.rows.forEach(([l,p],k)=>{if(p<Math.max(.3,legMin)||p>.96)return;
       let o=null;if(g.t==="Résultat"&&f.odds)o=f.odds[k];if(g.t==="Total de buts"&&f.ao25&&/2,5/.test(l))o=/^Plus/.test(l)?f.ao25:f.au25;
       const est=!o;if(est)o=Math.max(1.01,(1/p)*.93);if(o<1.04)return;rows.push({f,label:g.t+" : "+l,p,o,est})});
     if(rows.length)cands.push(rows)}
@@ -156,32 +156,36 @@ function genTop(cands,n,q){const per=[];
 const genStat=legs=>({legs,odds:legs.reduce((m,c)=>m*c.o,1),prob:legs.reduce((m,c)=>m*c.p,1)});
 function genTicket(again){
   const tAuto=$("g-tmode").value==="auto",nAuto=$("g-max").value==="auto",pool=$("g-pool").value;
+  const pv=$("g-prob").value,legMin=pv.startsWith("leg:")?+pv.slice(4):0,tkMin=pv.startsWith("tk:")?+pv.slice(3):0;
   const target=tAuto?null:parseFloat(String($("g-target").value).replace(",",".")),period=+$("g-period").value,types=genTypes(),max=nAuto?null:+$("g-max").value,scope=$("g-scope").value;
   if(!tAuto&&!(target>=1.05&&target<=100000)){$("g-msg").textContent="Entrez une cote visée entre 1,05 et 100 000, par exemple 2,5.";return}
   if(pool==="all"&&!types.length){$("g-msg").textContent="Cochez au moins un type de pari.";return}
   if(!again)genUsed=new Set();
-  const cands=genCands(period,types,scope,pool);
+  const cands=genCands(period,types,scope,pool,legMin);
   let plan=null,how="";
   if(!tAuto&&!nAuto){
     for(let n=max;n>=Math.min(2,max)&&!plan;n--){const st=genStat(genTop(cands,n,Math.pow(target,1/n)));if(st.legs.length<n||st.odds<target*.97)continue;if(!plan||st.prob>plan.prob)plan=st}
   }else if(!tAuto&&nAuto){
-    for(let n=2;n<=12;n++){const st=genStat(genTop(cands,n,Math.pow(target,1/n)));if(st.legs.length<n||st.odds<target*.97)continue;if(!plan||st.prob>plan.prob)plan=st}
+    for(let n=2;n<=30;n++){const st=genStat(genTop(cands,n,Math.pow(target,1/n)));if(st.legs.length<n||st.odds<target*.97)continue;if(!plan||st.prob>plan.prob)plan=st}
     if(plan)how=`Nombre automatique : ${plan.legs.length} sélections, le nombre qui donne la meilleure chance pour cette cote. `;
   }else if(tAuto&&!nAuto){
     const st=genStat(genTop(cands,max,1.12));if(st.legs.length)plan=st;
     if(plan)how=`Cote automatique : ${nf(plan.odds)}, avec les ${plan.legs.length} paris les plus probables. `;
   }else{
     const ranked=genTop(cands,12,1.12),legs=[];let pr=1;
-    for(const c of ranked){if(legs.length>=5)break;if(legs.length>=2&&pr*c.p<.4)break;legs.push(c);pr*=c.p}
+    const floor=tkMin||.4;
+    for(const c of ranked){if(legs.length>=(tkMin?30:5))break;if(legs.length>=2&&pr*c.p<floor)break;legs.push(c);pr*=c.p}
     if(legs.length)plan=genStat(legs);
-    if(plan)how=`Ticket automatique : les paris les plus probables, ajoutés tant que la chance de tout gagner reste au-dessus de 40 % (5 au plus). Cote obtenue : ${nf(plan.odds)}. `;
+    if(plan)how=`Ticket automatique : les paris les plus probables, ajoutés tant que la chance de tout gagner reste au-dessus de ${pct(tkMin||.4)}${tkMin?"":" (5 au plus)"}. Cote obtenue : ${nf(plan.odds)}. `;
   }
   const legs=plan?plan.legs:[],odds=plan?plan.odds:0;
-  if(!legs.length){$("g-msg").textContent=!cands.length?(pool==="big"?"Aucun gros favori disponible avec ces critères. Élargissez la période ou la liste des compétitions.":"Aucun pari ne répond à ces critères. Élargissez la période ou la liste des compétitions."):pool!=="all"?`Les ${pool==="big"?"gros favoris":"paris les plus sûrs"} ont de petites cotes : ${cands.length} disponibles ne suffisent pas pour atteindre cette cote${nAuto?"":" avec ce nombre de sélections"}. Baissez la cote visée ou choisissez « Automatique ».`:"Impossible d'atteindre cette cote avec ces critères. Baissez la cote visée, ajoutez des sélections ou élargissez la période.";return}
+  const probNote=plan&&tkMin&&plan.prob<tkMin?`Attention : la chance du ticket, ${pct(plan.prob,1)}, reste sous les ${pct(tkMin)} demandés. Baissez la cote visée ou le nombre de sélections. `:"";
+  const legNote=legMin?`Chaque sélection a au moins ${pct(legMin)} de chances. `:"";
+  if(!legs.length){$("g-msg").textContent=!cands.length?(pool==="big"?"Aucun gros favori disponible avec ces critères. Élargissez la période ou la liste des compétitions.":"Aucun pari ne répond à ces critères. Élargissez la période ou la liste des compétitions."):pool!=="all"||legMin?`${legMin?`Avec ${pct(legMin)} minimum par sélection, l`:"L"}es ${pool==="big"?"gros favoris":pool==="sure"?"paris les plus sûrs":"paris retenus"} ont de petites cotes : ${cands.length} disponibles ne suffisent pas pour atteindre cette cote${nAuto?"":" avec ce nombre de sélections"}. Baissez la cote visée ou choisissez « Automatique ».`:"Impossible d'atteindre cette cote avec ces critères. Baissez la cote visée, ajoutez des sélections ou élargissez la période.";return}
   legs.forEach(c=>genUsed.add(c.f.key));
   S.ticket=legs.map(c=>({key:c.f.key,m:c.label,p:c.p,o:+c.o.toFixed(2),est:c.est}));example=false;saveTicket();renderMatches();
   const{p,o}=ticketCalc(),ne=legs.filter(c=>c.est).length;
-  $("g-msg").innerHTML=`${how}${!nAuto&&!tAuto&&legs.length<max?`Seulement ${legs.length} sélections possibles pour cette cote. `:""}${!tAuto&&odds>target*1.5?"La cote dépasse nettement la cote visée : les paris de ces types ont des cotes trop élevées pour autant de sélections. ":""}${legs.length} sélections sur ${legs.length} matchs différents, cote ${nf(o)}, <b>${pct(p,1)}</b> de chances que tout passe.${ne?` ${ne} cote${ne>1?"s":""} estimée${ne>1?"s":""} à partir du juste prix : remplacez-${ne>1?"les par celles":"la par celle"} de votre bookmaker.`:""}`;
+  $("g-msg").innerHTML=`${probNote}${legNote}${how}${!nAuto&&!tAuto&&legs.length<max?`Seulement ${legs.length} sélections possibles pour cette cote. `:""}${!tAuto&&odds>target*1.5?"La cote dépasse nettement la cote visée : les paris de ces types ont des cotes trop élevées pour autant de sélections. ":""}${legs.length>1?`${legs.length} sélections sur ${legs.length} matchs différents`:"1 sélection"}, cote ${nf(o)}, <b>${pct(p,1)}</b> de chances que tout passe.${ne?` ${ne} cote${ne>1?"s":""} estimée${ne>1?"s":""} à partir du juste prix : remplacez-${ne>1?"les par celles":"la par celle"} de votre bookmaker.`:""}`;
 }
 genSync();
 $("g-run").addEventListener("click",()=>genTicket(false));

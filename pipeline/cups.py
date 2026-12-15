@@ -85,5 +85,7 @@ def fixtures(data, today):
                             score=f"{i}-{j}", signal=None, thin=False, ao25=ov if is25 else None, au25=un if is25 else None,
                             ou=[float(line), ov, un] if pover is not None else None,
                             sure=paris.sure(lh, la, RHO, home, away, odds=o, ou=(ov, un) if is25 else None),
-                            logos=[t["home"]["team"].get("logo"), t["away"]["team"].get("logo")]))
+                            logos=[t["home"]["team"].get("logo"), t["away"]["team"].get("logo")],
+                            stats=dict(h={"form": (t["home"].get("form") or "")[-5:]} if t["home"].get("form") else None,
+                                       a={"form": (t["away"].get("form") or "")[-5:]} if t["away"].get("form") else None)))
     return out

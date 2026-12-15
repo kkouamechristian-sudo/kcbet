@@ -4,7 +4,7 @@ if(ADS_ON){const s=document.createElement("script");s.async=true;s.crossOrigin="
 function adSlot(place){
   if(ADS_ON){const slot=(CFG.adsenseSlots||{})[place]||"";
     return `<div class="ad ad-${place}" data-adsense="1"><span class="ad-lab">${T("Publicité","Advertisement")}</span><ins class="adsbygoogle" style="display:block" data-ad-client="${esc(CFG.adsenseClient)}"${slot?` data-ad-slot="${esc(slot)}"`:""} data-ad-format="auto" data-full-width-responsive="true"></ins></div>`}
-  return `<a class="ad ad-${place} ad-house" href="#publicite"><span class="ad-lab">${T("Espace publicitaire","Ad space")}</span><b>${T("Votre marque ici","Your brand here")}</b><span>${T("Touchez les parieurs de kcbet chaque jour. Voir les offres →","Reach kcbet's bettors every day. See the offers →")}</span></a>`}
+  return `<a class="ad ad-${place} ad-house" href="#publicite"><span class="ad-lab">${T("Espace publicitaire","Ad space")}</span><b>${T("Votre marque ici","Your brand here")}</b><span>${T("Touchez chaque jour les passionnés de football de kcbet. Voir les offres →","Reach kcbet's football fans every day. See the offers →")}</span></a>`}
 function fillAds(root){(root||document).querySelectorAll("[data-ad]:not([data-filled])").forEach(el=>{el.innerHTML=adSlot(el.dataset.ad);el.dataset.filled="1"});
   if(ADS_ON)(root||document).querySelectorAll("ins.adsbygoogle:not([data-pushed])").forEach(i=>{i.dataset.pushed="1";try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){}})}
 function renderPub(){const c=(window.CFG&&CFG.contact)||{},wa=String(c.whatsapp||"").replace(/[^\d+]/g,"");

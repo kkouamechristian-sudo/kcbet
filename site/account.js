@@ -5,11 +5,11 @@ function accRender(){
   const box=$("acc-box"),btn=$("t-acc");
   if(btn)btn.textContent=ACC.user?T("Mon compte","My account"):T("Connexion","Sign in");
   const j=$("join");if(j){let hid=false;try{hid=localStorage.getItem("kc-join-x")==="1"}catch(e){}j.hidden=!!ACC.user||hid}
-  if(!accOn()){box.innerHTML=`<p class="lead">${T("Les inscriptions ouvrent très bientôt. Vous pourrez créer un compte gratuit pour retrouver votre journal de paris sur tous vos appareils.","Sign-ups open very soon. You will be able to create a free account to find your betting log on all your devices.")}</p>`;return}
+  if(!accOn()){box.innerHTML=`<p class="lead">${T("Les inscriptions ouvrent très bientôt. Vous pourrez créer un compte gratuit pour retrouver votre suivi de pronostics sur tous vos appareils.","Sign-ups open very soon. You will be able to create a free account to find your betting log on all your devices.")}</p>`;return}
   if(!ACC.ready){box.innerHTML=`<p class="lead">${T("Chargement…","Loading…")}</p>`;return}
   const m=ACC.msg?`<p class="verdict" role="status">${ACC.msg}</p>`:"";
-  if(ACC.user){box.innerHTML=`<div class="figures"><div class="fig"><b>${esc(ACC.user.email)}</b><span>${T("Connecté","Signed in")}</span></div><div class="fig"><b>${bets.length}</b><span>${T("paris dans votre journal, sauvegardés en ligne","bets in your log, saved online")}</span></div></div>
-    <div class="chips"><a class="act" href="#journal" style="text-decoration:none">${T("Ouvrir mon journal","Open my log")}</a><button class="ghost" type="button" id="acc-out">${T("Se déconnecter","Sign out")}</button><button class="ghost" type="button" id="acc-wipe">${T("Effacer mes paris en ligne","Erase my online bets")}</button></div>
+  if(ACC.user){box.innerHTML=`<div class="figures"><div class="fig"><b>${esc(ACC.user.email)}</b><span>${T("Connecté","Signed in")}</span></div><div class="fig"><b>${bets.length}</b><span>${T("pronostics suivis, sauvegardés en ligne","bets in your log, saved online")}</span></div></div>
+    <div class="chips"><a class="act" href="#journal" style="text-decoration:none">${T("Ouvrir mon suivi","Open my log")}</a><button class="ghost" type="button" id="acc-out">${T("Se déconnecter","Sign out")}</button><button class="ghost" type="button" id="acc-wipe">${T("Effacer mon suivi en ligne","Erase my online bets")}</button></div>
     <p class="lead">${T("Pour supprimer complètement votre compte, écrivez-nous depuis votre adresse e-mail : voir la page Confidentialité.","To delete your account completely, write to us from your e-mail address: see the Privacy page.")}</p>${m}`;return}
   if(ACC.mode==="recover"){box.innerHTML=`<form class="formgrid" id="acc-form"><label class="field">${T("Nouveau mot de passe","New password")}<input id="acc-pass" type="password" autocomplete="new-password" minlength="8" required></label><button class="act" type="submit">${T("Enregistrer","Save")}</button></form>${m}`;return}
   const up=ACC.mode==="signup",fg=ACC.mode==="forgot";
@@ -39,9 +39,9 @@ async function accSync(){if(!ACC.sb||!ACC.user)return;
 window.cloudSave=b=>{if(ACC.sb&&ACC.user)ACC.sb.from("journal").upsert({id:b.id,data:b}).then(()=>{})};
 window.cloudDel=id=>{if(ACC.sb&&ACC.user)ACC.sb.from("journal").delete().eq("id",id).then(()=>{})};
 $("acc-box").addEventListener("click",async e=>{const m=e.target.closest("[data-mode]");if(m){ACC.mode=m.dataset.mode;ACC.msg="";accRender();return}
-  if(e.target.id==="acc-out"){await ACC.sb.auth.signOut();ACC.msg=T("Vous êtes déconnecté. Votre journal reste dans ce navigateur.","You are signed out. Your log stays in this browser.");accRender()}
+  if(e.target.id==="acc-out"){await ACC.sb.auth.signOut();ACC.msg=T("Vous êtes déconnecté. Votre suivi reste dans ce navigateur.","You are signed out. Your log stays in this browser.");accRender()}
   if(e.target.id==="acc-wipe"){if(!e.target.dataset.sure){e.target.dataset.sure="1";e.target.textContent=T("Confirmer l'effacement","Confirm erase");return}
-    const{error}=await ACC.sb.from("journal").delete().eq("user_id",ACC.user.id);ACC.msg=error?T("L'effacement a échoué.","Erasing failed."):T("Vos paris en ligne sont effacés. Ceux de ce navigateur restent.","Your online bets are erased. Those in this browser remain.");accRender()}});
+    const{error}=await ACC.sb.from("journal").delete().eq("user_id",ACC.user.id);ACC.msg=error?T("L'effacement a échoué.","Erasing failed."):T("Votre suivi en ligne est effacé. Celui de ce navigateur reste.","Your online bets are erased. Those in this browser remain.");accRender()}});
 $("acc-box").addEventListener("submit",async e=>{e.preventDefault();const sb=ACC.sb,mail=$("acc-mail")&&$("acc-mail").value.trim(),pass=$("acc-pass")&&$("acc-pass").value;ACC.msg="";
   const back=location.origin+location.pathname+"#compte";let r;
   if(ACC.mode==="signup"){if(!/^\S+@\S+\.\S+$/.test(mail)){ACC.msg=T("Entrez une adresse e-mail valide.","Enter a valid e-mail address.");return accRender()}

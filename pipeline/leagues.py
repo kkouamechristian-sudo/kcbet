@@ -109,3 +109,40 @@ ESPN = {"E0": "eng.1", "E1": "eng.2", "E2": "eng.3", "E3": "eng.4", "EC": "eng.5
         "B1": "bel.1", "P1": "por.1", "T1": "tur.1", "G1": "gre.1", "ARG": "arg.1", "AUT": "aut.1", "BRA": "bra.1", "CHN": "chn.1", "DNK": "den.1",
         "FIN": "fin.1", "IRL": "irl.1", "JPN": "jpn.1", "MEX": "mex.1", "NOR": "nor.1", "ROU": "rou.1", "SWE": "swe.1", "SWZ": "sui.1", "USA": "usa.1",
         "UCL": "uefa.champions", "UEL": "uefa.europa", "UECL": "uefa.europa.conf"}
+
+
+def season_table(data, code, season):
+    """Classement de la saison en cours : rang, points, matchs, buts par match, forme (5 derniers, le plus recent a droite)."""
+    if code in MAIN:
+        p = os.path.join(data, f"{season}_{code}.csv")
+        rows = rows_of(p) if os.path.exists(p) else []
+    else:
+        p = os.path.join(data, f"NEW_{code}.csv")
+        rows = rows_of(p) if os.path.exists(p) else []
+        last = max((r.get("Season") or "" for r in rows), default="")
+        rows = [r for r in rows if (r.get("Season") or "") == last]
+    games = []
+    for r in rows:
+        d = pdate(r.get("Date", ""))
+        h, a = r.get("HomeTeam") or r.get("Home"), r.get("AwayTeam") or r.get("Away")
+        g1, g2 = r.get("FTHG", r.get("HG")), r.get("FTAG", r.get("AG"))
+        try:
+            games.append((d, h, a, int(float(g1)), int(float(g2))))
+        except (TypeError, ValueError):
+            continue
+    games.sort(key=lambda g: g[0] or datetime.min)
+    t = {}
+    for d, h, a, x, y in games:
+        for team, gf, ga in ((h, x, y), (a, y, x)):
+            e = t.setdefault(team, dict(gp=0, pts=0, gf=0, ga=0, form=""))
+            e["gp"] += 1
+            e["gf"] += gf
+            e["ga"] += ga
+            e["pts"] += 3 if gf > ga else 1 if gf == ga else 0
+            e["form"] = (e["form"] + ("W" if gf > ga else "D" if gf == ga else "L"))[-5:]
+    order = sorted(t, key=lambda k: (-t[k]["pts"], -(t[k]["gf"] - t[k]["ga"]), -t[k]["gf"]))
+    out = {}
+    for i, k in enumerate(order, 1):
+        e = t[k]
+        out[k] = dict(rank=i, pts=e["pts"], gp=e["gp"], gf=round(e["gf"] / e["gp"], 2), ga=round(e["ga"] / e["gp"], 2), form=e["form"], n=len(order))
+    return out

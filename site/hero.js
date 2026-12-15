@@ -19,14 +19,14 @@ function renderHero(){
   const day=n===0?T("Aujourd'hui","Today"):n===1?T("Demain","Tomorrow"):d.toLocaleDateString(LOC,{weekday:"long",day:"numeric",month:"long"});
   box.innerHTML=`<div class="hero-top"><span class="hero-tag">${on?`<i class="dot-live"></i>${T("En direct","Live")}`:"★ "+T("Match en vedette","Featured match")}</span><span class="hero-lg">${flagOf(LG[f.lg]||"")}${esc(LG[f.lg]||f.league)}</span></div>
    <div class="hero-main">
-    <div class="hero-team">${crest(f.home)}<b>${esc(f.home)}</b></div>
+    <div class="hero-team">${crest(f.home)}<b>${esc(f.home)}</b>${f.stats&&f.stats.h&&f.stats.h.form?`<span class="hero-form">${formChips(f.stats.h.form)}</span>`:""}</div>
     <div class="hero-mid">${on?`<b class="hero-score">${ev.hg} – ${ev.ag}</b><small class="hero-live">${esc(clockLabel(ev))}</small>`:`<b class="hero-time">${esc(d.toLocaleTimeString(LOC,{hour:"2-digit",minute:"2-digit"}))}</b><small>${esc(day)}</small><small class="hero-cd">${esc(countdown(f.ko))}</small>`}</div>
-    <div class="hero-team">${crest(f.away)}<b>${esc(f.away)}</b></div>
+    <div class="hero-team">${crest(f.away)}<b>${esc(f.away)}</b>${f.stats&&f.stats.a&&f.stats.a.form?`<span class="hero-form">${formChips(f.stats.a.form)}</span>`:""}</div>
    </div>
    <div class="hero-bar"><div class="bar">${[["s1",0],["sx",1],["s2",2]].map(([c,k])=>`<i class="${c}" style="width:${p[k]*100}%"></i>`).join("")}</div>
     <div class="legend"><span><i class="dot s1"></i>1 · ${pct(p[0])}</span><span><i class="dot sx"></i>${T("N","D")} · ${pct(p[1])}</span><span><i class="dot s2"></i>2 · ${pct(p[2])}</span></div></div>
    <div class="hero-foot">${su?`<span class="hero-sure">★ ${T("Plus sûr","Safest")} · ${esc(su.label)} · ${pct(su.p)}</span>`:"<span></span>"}
-    <span class="hero-btns">${su&&!on?`<button class="ghost" type="button" data-hero="ticket">${T("Au ticket","Add to ticket")}</button>`:""}<button class="act" type="button" data-hero="open">${T("Voir l'analyse →","See analysis →")}</button></span></div>
+    <span class="hero-btns">${su&&!on?`<button class="ghost" type="button" data-hero="ticket">${T("Au combiné","Add to accumulator")}</button>`:""}<button class="act" type="button" data-hero="open">${T("Voir l'analyse →","See analysis →")}</button></span></div>
    ${H.list.length>1?`<div class="hero-nav"><button class="hero-arrow" type="button" data-hero="prev" aria-label="${T("Match précédent","Previous match")}">‹</button><span class="hero-dots">${H.list.map((_,k)=>`<button type="button" class="hd${k===H.i?" on":""}" data-hero-i="${k}" aria-label="${T("Match","Match")} ${k+1}"></button>`).join("")}</span><button class="hero-arrow" type="button" data-hero="next" aria-label="${T("Match suivant","Next match")}">›</button></div>`:""}`;
 }
 $("hero").addEventListener("click",e=>{const b=e.target.closest("[data-hero],[data-hero-i]");if(!b)return;const{f}=H.list[H.i];

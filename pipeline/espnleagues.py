@@ -84,8 +84,8 @@ def table(tmp, s):
         for e in (g.get("standings") or {}).get("entries", []):
             st = {x.get("name"): x.get("value") for x in e.get("stats", [])}
             gp = st.get("gamesPlayed") or 0
-            if gp >= 3:
-                out[e["team"]["displayName"]] = (st.get("pointsFor", 0) / gp, st.get("pointsAgainst", 0) / gp, gp)
+            if gp >= 1:
+                out[e["team"]["displayName"]] = (st.get("pointsFor", 0) / gp, st.get("pointsAgainst", 0) / gp, gp, st.get("rank"), st.get("points"), len(g["standings"]["entries"]))
     return out
 
 
@@ -119,10 +119,22 @@ def fixtures(tmp, today, existing, fd_slugs):
                 continue
             lg = code or f"E_{s}"
             od = (c.get("odds") or [None])[0] or {}
+            if s not in tabs:
+                tabs[s] = table(tmp, s)
+
+            def st(side, name):
+                r = tabs[s].get(name)
+                form = (t[side].get("form") or "")[-5:]
+                if not r and not form:
+                    return None
+                d = dict(form=form)
+                if r:
+                    d.update(gp=int(r[2]), gf=round(r[0], 2), ga=round(r[1], 2), rank=int(r[3]) if r[3] else None, pts=int(r[4]) if r[4] is not None else None, n=r[5])
+                return d
             ml = od.get("moneyline") or {}
             o = [cups.pick(ml.get("home")), cups.pick(ml.get("draw")) or cups.dec((od.get("drawOdds") or {}).get("moneyLine")), cups.pick(ml.get("away"))]
             base = dict(lg=lg, league=nom if not code else None, country=pays, top=False, espn=e["id"], ko=ko.isoformat(), date=ko.strftime("%d/%m/%Y"),
-                        time=ko.strftime("%H:%M"), home=home, away=away, cc=None, signal=None, thin=False, logos=[t["home"]["team"].get("logo"), t["away"]["team"].get("logo")])
+                        time=ko.strftime("%H:%M"), home=home, away=away, cc=None, signal=None, thin=False, stats=dict(h=st("home", home), a=st("away", away)), logos=[t["home"]["team"].get("logo"), t["away"]["team"].get("logo")])
             if all(x and x > 1 for x in o):
                 inv = [1 / x for x in o]
                 pm = [x / sum(inv) for x in inv]
@@ -135,9 +147,7 @@ def fixtures(tmp, today, existing, fd_slugs):
                 base.update(far=False, odds=o, max=o, market=pm, model=pm, ao25=ov if is25 else None, au25=un if is25 else None,
                             ou=[float(line), ov, un] if pover is not None else None, sure=paris.sure(lh, la, cups.RHO, home, away, odds=o, ou=(ov, un) if is25 else None))
             else:
-                if s not in tabs:
-                    tabs[s] = table(tmp, s)
-                T = tabs[s]
+                T = {k: v for k, v in tabs[s].items() if v[2] >= 3}
                 if home not in T or away not in T:
                     continue
                 g = np.mean([v[0] for v in T.values()]) or 1.3

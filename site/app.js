@@ -34,14 +34,18 @@ function verdict(f,i){const o=parseFloat(S.mine[f.key+i]);if(!o||o<=1)return"";c
   let t=ev>=0?`<b class="pos">${nf(o)} dépasse le juste prix de ${nf(fair)}</b> : ${sgn(ev)} estimé.`:`<b class="neg">${nf(o)} est sous le juste prix de ${nf(fair)}</b> : ${sgn(ev)} estimé.`;
   if(ev>=0)t+=o>=4?" Attention : sur le passé, ce type d'écart sur les grosses cotes a perdu de l'argent.":" Un écart positif reste une estimation, pas une preuve.";
   return `${esc(ISSUES[i])} : ${t}`}
+const formChips=s=>s?[...s].map(c=>`<i class="fm fm-${c}" title="${c==="W"?T("Victoire","Win"):c==="D"?T("Nul","Draw"):T("Défaite","Loss")}">${c==="W"?T("V","W"):c==="D"?T("N","D"):T("D","L")}</i>`).join(""):"";
+function statsHTML(f){const st=f.stats;if(!st||(!st.h&&!st.a))return"";
+  const full=[st.h,st.a].some(x=>x&&x.gp);
+  const row=(name,x)=>`<tr><td>${tlogo(name)}${esc(name)}</td>${full?`<td>${x&&x.rank?`${x.rank}<small>/${x.n||"?"}</small>`:"–"}</td><td>${x&&x.pts!=null?x.pts:"–"}</td><td>${x&&x.gp?x.gp:"–"}</td><td>${x&&x.gf!=null?nf(x.gf,1)+" – "+nf(x.ga,1):"–"}</td>`:""}<td class="fmc">${x&&x.form?formChips(x.form):"–"}</td></tr>`;
+  return `<h2>${T("Statistiques des équipes","Team statistics")}</h2><div class="scroll"><table class="stt"><thead><tr><th>${T("Équipe","Team")}</th>${full?`<th>${T("Rang","Rank")}</th><th>Pts</th><th>${T("J.","P.")}</th><th>${T("Buts pour – contre","Goals for – against")}</th>`:""}<th>${T("Forme","Form")}</th></tr></thead><tbody>${row(f.home,st.h)}${row(f.away,st.a)}</tbody></table></div><p class="lead">${full?T("Classement et buts par match de la saison en cours. ","Table position and goals per match this season. "):""}${T("Forme : 5 derniers matchs, le plus récent à droite.","Form: last 5 matches, most recent on the right.")}</p>`}
 function detailHTML(f){
   const pO=devig2(f.ao25,f.au25),inT=(S.ticket||[]).filter(l=>l.key===f.key).map(l=>l.i);
   const rows=ISSUES.map((n,i)=>`<tr><td>${n==="1"?esc(f.home):n==="2"?esc(f.away):"Nul"}</td><td>${pct(f.market[i])}</td><td>${nf(1/f.market[i])}</td>${!f.odds?"":`<td>${nf(f.odds[i])}</td><td>${nf(f.max[i])}</td>`}
-  <td><input class="mini" id="mc-${f.key}-${i}" data-mine="${f.key}" data-i="${i}" type="number" min="1.01" step="0.01" inputmode="decimal" aria-label="Ma cote pour ${n}" value="${esc(S.mine[f.key+i]||"")}"></td>
-  ${!f.odds?"":`<td><button class="ghost" type="button" data-add="${f.key}" data-i="${i}">${inT.includes(i)?"Retirer":"Au ticket"}</button></td>`}</tr>`).join("");
-  return `${barHTML(f.market)}${f.sure?`<p class="note">Pari le plus sûr : <b>${esc(f.sure.label)}</b>, ${pct(f.sure.p)}, ${f.sure.odds?"cote "+nf(f.sure.odds):"juste prix "+nf(1/f.sure.p)}.</p>`:""}${f.est?`<p class="warnbox">Prévision tirée du classement actuel (buts marqués et encaissés), sans cote du marché. Méthode simple, non testée, qui ne compte pas dans nos résultats.</p>`:""}${f.cup?`<p class="note">Coupe d'Europe : probabilités tirées des cotes DraftKings relayées par ESPN, marge retirée${f.ou?`, et de la ligne de buts à ${String(f.ou[0]).replace(".",",")}`:""}. Ces pronostics comptent dans nos résultats.</p>`:""}${f.intl?`<p class="warnbox">Sélections nationales : probabilités tirées du classement Elo (${f.elo[0]} contre ${f.elo[1]}), sans cote du marché. Méthode testée sur ${D.intl_test?D.intl_test.n.toLocaleString(LOC):"?"} matchs récents, plus précise que le hasard, non comparée aux cotes.</p>`:f.far?'<p class="warnbox">Prévision Dixon-Coles seule, sans cote du marché, donc moins précise. La date peut changer, et elle ne compte pas dans nos résultats.</p>':""}
-  <div class="scroll"><table><thead><tr><th>Issue</th><th>Proba</th><th>Juste prix</th>${!f.odds?"":"<th>Moyenne</th><th>Meilleure</th>"}<th>Ma cote</th>${!f.odds?"":"<th></th>"}</tr></thead><tbody>${rows}</tbody></table></div>
-  ${f.odds&&f.max&&Math.max(...f.max.map((m,k)=>m/f.odds[k]))>1.01?`<p class="note">Comparez les bookmakers : la meilleure cote relevée dépasse la cote moyenne de ${pct(Math.max(...f.max.map((m,k)=>m/f.odds[k]))-1,1)} ici. Sur la durée, c'est souvent la différence entre perdre et gagner.</p>`:""}
+  ${!f.odds?"":`<td><button class="ghost" type="button" data-add="${f.key}" data-i="${i}">${inT.includes(i)?"Retirer":"Au combiné"}</button></td>`}</tr>`).join("");
+  return `${statsHTML(f)}${barHTML(f.market)}${f.sure?`<p class="note">Pari le plus sûr : <b>${esc(f.sure.label)}</b>, ${pct(f.sure.p)}, ${f.sure.odds?"cote "+nf(f.sure.odds):"cote équivalente "+nf(1/f.sure.p)}.</p>`:""}${f.est?`<p class="warnbox">Prévision tirée du classement actuel (buts marqués et encaissés), sans cote du marché. Méthode simple, non testée, qui ne compte pas dans nos résultats.</p>`:""}${f.cup?`<p class="note">Coupe d'Europe : probabilités tirées des cotes DraftKings relayées par ESPN, marge retirée${f.ou?`, et de la ligne de buts à ${String(f.ou[0]).replace(".",",")}`:""}. Ces pronostics comptent dans nos résultats.</p>`:""}${f.intl?`<p class="warnbox">Sélections nationales : probabilités tirées du classement Elo (${f.elo[0]} contre ${f.elo[1]}), sans cote du marché. Méthode testée sur ${D.intl_test?D.intl_test.n.toLocaleString(LOC):"?"} matchs récents, plus précise que le hasard, non comparée aux cotes.</p>`:f.far?'<p class="warnbox">Prévision Dixon-Coles seule, sans cote du marché, donc moins précise. La date peut changer, et elle ne compte pas dans nos résultats.</p>':""}
+  <div class="scroll"><table><thead><tr><th>Issue</th><th>Proba</th><th>Cote équivalente</th>${!f.odds?"":"<th>Moyenne</th><th>Meilleure</th>"}${!f.odds?"":"<th></th>"}</tr></thead><tbody>${rows}</tbody></table></div>
+  
   <p class="verdict" id="v-${f.key}" role="status">${[0,1,2].map(i=>verdict(f,i)).filter(Boolean).join("<br>")}</p>
   <div class="second">
     ${pO?`<div class="kv"><b>${pct(pO)}</b><small>Plus de 2,5 buts (marché)</small></div>`:`<div class="kv"><b>${pct(f.o25)}</b><small>Plus de 2,5 buts (Dixon-Coles)</small></div>`}
@@ -52,7 +56,7 @@ function detailHTML(f){
   </div>
   ${f.thin?'<p class="note">Trop peu de matchs joués par une équipe : probabilités Dixon-Coles fragiles, pas de signal.</p>':""}
   <h2>Tous les types de paris</h2>
-  <p class="lead">${f.est?"Calculé avec le classement actuel.":f.intl?"Calculé avec le classement Elo.":f.far?"Calculé avec Dixon-Coles.":"Calculé à partir des cotes du match."} Colonnes : probabilité, puis juste prix. Comparez avec la cote de votre bookmaker.${f.cc&&(f.cc[0]||f.cc[1])?" Corners et cartons : moyennes récentes des équipes, estimation simple non testée.":""}</p>
+  <p class="lead">${f.est?"Calculé avec le classement actuel.":f.intl?"Calculé avec le classement Elo.":f.far?"Calculé avec Dixon-Coles.":"Calculé à partir des cotes du match."} Colonnes : probabilité, puis cote équivalente à cette probabilité.${f.cc&&(f.cc[0]||f.cc[1])?" Corners et cartons : moyennes récentes des équipes, estimation simple non testée.":""}</p>
   ${marketsHTML(f)}
   ${big(f)&&f.top?`<p class="note">Gros favori : ${BIG.all.wins} gagnés sur ${BIG.all.n} sur l'historique, soit ${sgn(BIG.all.roi)} de rendement (fourchette ${sgn(BIG.all.lo)} à ${sgn(BIG.all.hi)}). Ce n'est pas prouvé.</p>`:""}`}
 function dayChip(d,i){const t=parseD(d),now=new Date();now.setHours(0,0,0,0);const n=Math.round((t-now)/864e5);
@@ -85,7 +89,7 @@ function renderMatches(){
         <span class="teams"><span>${tlogo(f.home)}${esc(f.home)}</span><span>${tlogo(f.away)}${esc(f.away)}</span><span class="bar" aria-hidden="true">${[["s1",0],["sx",1],["s2",2]].map(([c,k])=>`<i class="${c}" style="width:${pm[k]*100}%"></i>`).join("")}</span></span>
         ${on?`<span class="scoreb"><b>${ev.hg}</b><b>${ev.ag}</b></span>`:f.odds?`<span class="odds">${f.odds.map((o,k)=>`<span class="${k===i?"best":""}">${nf(o)}</span>`).join("")}</span>`:""}
         <span class="pred"><b>${esc([f.home,"Nul",f.away][i])}</b><small>${pct(m)}${lp?" en direct":ev&&ev.state==="post"?" avant match":f.odds?` · ${nf(f.odds[i])}`:""}</small><span class="tags">${big(f)?'<span class="tag">Favori</span>':""}</span></span>
-        ${su&&!on?`<span class="surec" data-pre="${T("Plus sûr :","Safest:")}"><b>${esc(su.label)}</b><small>${pct(su.p)} · ${su.odds?nf(su.odds):"juste "+nf(1/su.p)}</small></span>`:""}</button>
+        ${su&&!on?`<span class="surec" data-pre="${T("Plus sûr :","Safest:")}"><b>${esc(su.label)}</b><small>${pct(su.p)} · ${su.odds?nf(su.odds):"≈ "+nf(1/su.p)}</small></span>`:""}</button>
         ${open?`<div class="detail">${detailHTML(f)}</div>`:""}</article>`}}
   $("m-list").innerHTML=h||'<p class="lead" style="padding:12px">Aucun match pour ce filtre.</p>';
 }
@@ -112,16 +116,15 @@ function addMarket(k,label,p){if(example){S.ticket=[];example=false}S.ticket=S.t
 function ticketCalc(){const L=(S.ticket||[]).filter(l=>byKey[l.key]);let p=1,o=1;for(const l of L){p*=legP(l);o*=l.o}return{L,p,o,ev:p*o-1}}
 function renderTicket(){
   const{L,p,o,ev}=ticketCalc();
-  const ex=$("t-example");ex.hidden=!example;if(example)ex.textContent="Exemple : les plus gros favoris de ces matchs, aux cotes moyennes. Ajoutez une sélection depuis Matchs pour commencer votre ticket.";
-  $("t-legs").innerHTML=L.length?L.map((l,n)=>{const f=byKey[l.key],q=legP(l);return `<div class="leg"><div><b>${esc(f.home)} – ${esc(f.away)}</b><small>${esc(legName(l))} · ${pct(q)} · juste prix ${nf(1/q)}${l.est?" · cote estimée, à remplacer":""}</small></div>
+  const ex=$("t-example");ex.hidden=!example;if(example)ex.textContent="Exemple : les plus gros favoris de ces matchs, aux cotes moyennes. Ajoutez une sélection depuis Matchs pour commencer votre combiné.";
+  $("t-legs").innerHTML=L.length?L.map((l,n)=>{const f=byKey[l.key],q=legP(l);return `<div class="leg"><div><b>${esc(f.home)} – ${esc(f.away)}</b><small>${esc(legName(l))} · ${pct(q)} · cote équivalente ${nf(1/q)}${l.est?" · cote estimée":""}</small></div>
     <input class="mini" id="tl-${l.key}" data-leg="${n}" type="number" min="1.01" step="0.01" inputmode="decimal" aria-label="Cote" value="${l.o}">
-    <button class="ghost" type="button" data-del="${n}">Retirer</button></div>`}).join(""):'<p class="lead">Ticket vide. Ouvrez un match dans Matchs, puis choisissez « Au ticket ».</p>';
+    <button class="ghost" type="button" data-del="${n}">Retirer</button></div>`}).join(""):'<p class="lead">Combiné vide. Ouvrez un match dans Matchs, puis choisissez « Au combiné ».</p>';
   const stake=parseFloat($("t-stake").value)||0;
   $("t-figs").innerHTML=L.length?`
    <div class="fig"><b>${nf(o)}</b><span>Cote totale</span></div>
-   <div class="fig"><b>${pct(p,1)}</b><span>Chance que tout passe, soit ${nf(p*100,0)} tickets sur 100</span></div>
-   <div class="fig"><b>${pct(1/o,1)}</b><span>Chance nécessaire pour être à l'équilibre</span></div>
-   <div class="fig"><b class="${ev>=0?"pos":"neg"}">${sgn(ev)}</b><span>Résultat moyen estimé, soit ${ev>=0?"+":"−"}${nf(Math.abs(ev*stake),0)} pour cette mise</span></div>`:"";
+   <div class="fig"><b>${pct(p,1)}</b><span>Chance que tout passe, soit ${nf(p*100,0)} combinés sur 100</span></div>
+   <div class="fig"><b>${pct(1/o,1)}</b><span>Chance nécessaire pour être à l'équilibre</span></div>`:"";
 }
 $("t-stake").value=S.stake;
 $("t-stake").addEventListener("input",()=>{store.set("jc-stake",parseFloat($("t-stake").value)||0);renderTicket()});
@@ -176,16 +179,16 @@ function genTicket(again){
     const floor=tkMin||.4;
     for(const c of ranked){if(legs.length>=(tkMin?30:5))break;if(legs.length>=2&&pr*c.p<floor)break;legs.push(c);pr*=c.p}
     if(legs.length)plan=genStat(legs);
-    if(plan)how=`Ticket automatique : les paris les plus probables, ajoutés tant que la chance de tout gagner reste au-dessus de ${pct(tkMin||.4)}${tkMin?"":" (5 au plus)"}. Cote obtenue : ${nf(plan.odds)}. `;
+    if(plan)how=`Combiné automatique : les paris les plus probables, ajoutés tant que la chance de tout gagner reste au-dessus de ${pct(tkMin||.4)}${tkMin?"":" (5 au plus)"}. Cote obtenue : ${nf(plan.odds)}. `;
   }
   const legs=plan?plan.legs:[],odds=plan?plan.odds:0;
-  const probNote=plan&&tkMin&&plan.prob<tkMin?`Attention : la chance du ticket, ${pct(plan.prob,1)}, reste sous les ${pct(tkMin)} demandés. Baissez la cote visée ou le nombre de sélections. `:"";
+  const probNote=plan&&tkMin&&plan.prob<tkMin?`Attention : la chance du combiné, ${pct(plan.prob,1)}, reste sous les ${pct(tkMin)} demandés. Baissez la cote visée ou le nombre de sélections. `:"";
   const legNote=legMin?`Chaque sélection a au moins ${pct(legMin)} de chances. `:"";
   if(!legs.length){$("g-msg").textContent=!cands.length?(pool==="big"?"Aucun gros favori disponible avec ces critères. Élargissez la période ou la liste des compétitions.":"Aucun pari ne répond à ces critères. Élargissez la période ou la liste des compétitions."):pool!=="all"||legMin?`${legMin?`Avec ${pct(legMin)} minimum par sélection, l`:"L"}es ${pool==="big"?"gros favoris":pool==="sure"?"paris les plus sûrs":"paris retenus"} ont de petites cotes : ${cands.length} disponibles ne suffisent pas pour atteindre cette cote${nAuto?"":" avec ce nombre de sélections"}. Baissez la cote visée ou choisissez « Automatique ».`:"Impossible d'atteindre cette cote avec ces critères. Baissez la cote visée, ajoutez des sélections ou élargissez la période.";return}
   legs.forEach(c=>genUsed.add(c.f.key));
   S.ticket=legs.map(c=>({key:c.f.key,m:c.label,p:c.p,o:+c.o.toFixed(2),est:c.est}));example=false;saveTicket();renderMatches();
   const{p,o}=ticketCalc(),ne=legs.filter(c=>c.est).length;
-  $("g-msg").innerHTML=`${probNote}${legNote}${how}${!nAuto&&!tAuto&&legs.length<max?`Seulement ${legs.length} sélections possibles pour cette cote. `:""}${!tAuto&&odds>target*1.5?"La cote dépasse nettement la cote visée : les paris de ces types ont des cotes trop élevées pour autant de sélections. ":""}${legs.length>1?`${legs.length} sélections sur ${legs.length} matchs différents`:"1 sélection"}, cote ${nf(o)}, <b>${pct(p,1)}</b> de chances que tout passe.${ne?` ${ne} cote${ne>1?"s":""} estimée${ne>1?"s":""} à partir du juste prix : remplacez-${ne>1?"les par celles":"la par celle"} de votre bookmaker.`:""}`;
+  $("g-msg").innerHTML=`${probNote}${legNote}${how}${!nAuto&&!tAuto&&legs.length<max?`Seulement ${legs.length} sélections possibles pour cette cote. `:""}${!tAuto&&odds>target*1.5?"La cote dépasse nettement la cote visée : les paris de ces types ont des cotes trop élevées pour autant de sélections. ":""}${legs.length>1?`${legs.length} sélections sur ${legs.length} matchs différents`:"1 sélection"}, cote ${nf(o)}, <b>${pct(p,1)}</b> de chances que tout passe.${ne?` ${ne} cote${ne>1?"s":""} estimée${ne>1?"s":""} à partir de la probabilité.`:""}`;
 }
 genSync();
 $("g-run").addEventListener("click",()=>genTicket(false));
@@ -241,28 +244,28 @@ function renderJournal(){
   const done=bets.filter(b=>b.status!=="open"),st=done.reduce((a,b)=>a+b.stake,0),pnl=done.reduce((a,b)=>a+(b.status==="won"?b.stake*(b.odds-1):-b.stake),0),won=done.filter(b=>b.status==="won").length;
   const withP=done.filter(b=>b.prob),exp=withP.reduce((a,b)=>a+b.stake*(b.prob*b.odds-1),0);
   $("j-figs").innerHTML=done.length?`
-   <div class="fig"><b class="${pnl>=0?"pos":"neg"}">${st?sgn(pnl/st):"–"}</b><span>Rendement sur ${done.length} pari${done.length>1?"s":""} réglé${done.length>1?"s":""}</span></div>
-   <div class="fig"><b>${nf(pnl,0)}</b><span>Gain ou perte, pour ${nf(st,0)} misés</span></div>
-   <div class="fig"><b>${pct(won/done.length)}</b><span>Paris gagnés</span></div>
+   <div class="fig"><b class="${pnl>=0?"pos":"neg"}">${st?sgn(pnl/st):"–"}</b><span>Rendement sur ${done.length} pronostic${done.length>1?"s":""} réglé${done.length>1?"s":""}, en unités</span></div>
+   <div class="fig"><b>${nf(pnl,0)}</b><span>Bilan en unités, pour ${nf(st,0)} unités engagées</span></div>
+   <div class="fig"><b>${pct(won/done.length)}</b><span>Pronostics réussis</span></div>
    ${withP.length?`<div class="fig"><b>${nf(exp,0)}</b><span>Résultat attendu d'après les probabilités</span></div>`:""}`:"";
   $("j-list").innerHTML=bets.length?`<h2>Historique</h2>`+[...bets].sort((a,b)=>b.at-a.at).map(b=>`<div class="leg" style="grid-template-columns:minmax(0,1fr) 110px auto">
-    <div><b>${esc(b.label)}</b><small>Cote ${nf(b.odds)} · mise ${nf(b.stake,0)}${b.prob?` · ${pct(b.prob,1)}`:""}</small></div>
+    <div><b>${esc(b.label)}</b><small>Cote ${nf(b.odds)} · ${nf(b.stake,0)} unité${b.stake>1?"s":""}${b.prob?` · ${pct(b.prob,1)}`:""}</small></div>
     <select id="st-${esc(b.id)}" data-status="${esc(b.id)}" aria-label="État du pari"><option value="open"${b.status==="open"?" selected":""}>En cours</option><option value="won"${b.status==="won"?" selected":""}>Gagné</option><option value="lost"${b.status==="lost"?" selected":""}>Perdu</option></select>
-    <button class="ghost" type="button" data-rm="${esc(b.id)}">Supprimer</button></div>`).join(""):'<p class="lead">Aucun pari pour le moment. Ajoutez le premier avec le formulaire, ou notez un ticket depuis l\'onglet Ticket.</p>';
+    <button class="ghost" type="button" data-rm="${esc(b.id)}">Supprimer</button></div>`).join(""):'<p class="lead">Aucun pronostic suivi pour le moment. Ajoutez le premier avec le formulaire, ou depuis le simulateur de combiné.</p>';
 }
 async function addBet(b){b.id="b"+Date.now()+Math.floor(Math.random()*1e4);b.at=Date.now();b.status="open";
   if(col){await col.doc(b.id).set(b)}else{bets.push(b);store.set("jc-bets",bets);renderJournal()}if(window.cloudSave)cloudSave(b)}
 async function patchBet(id,patch){const b=bets.find(x=>x.id===id);if(!b)return;Object.assign(b,patch);if(col)await col.doc(id).update(patch);else store.set("jc-bets",bets);if(window.cloudSave)cloudSave(b);renderJournal()}
 async function rmBet(id){bets=bets.filter(x=>x.id!==id);if(col)await col.doc(id).delete();else store.set("jc-bets",bets);if(window.cloudDel)cloudDel(id);renderJournal()}
 $("j-form").addEventListener("submit",async e=>{e.preventDefault();const odds=parseFloat($("j-odds").value),stake=parseFloat($("j-stake").value),p=parseFloat($("j-prob").value);
-  try{await addBet({label:$("j-label").value.trim(),odds,stake,prob:p>0?p/100:null});$("j-form").reset();$("j-msg").textContent="Pari ajouté."}catch(err){$("j-msg").textContent="L'enregistrement a échoué. Réessayez dans un instant."}});
+  try{await addBet({label:$("j-label").value.trim(),odds,stake,prob:p>0?p/100:null});$("j-form").reset();$("j-msg").textContent="Pronostic ajouté."}catch(err){$("j-msg").textContent="L'enregistrement a échoué. Réessayez dans un instant."}});
 $("j-list").addEventListener("change",e=>{const id=e.target.dataset.status;if(id)patchBet(id,{status:e.target.value}).catch(()=>{$("j-msg").textContent="La modification n'a pas été enregistrée."})});
 $("j-list").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;
   if(b.dataset.sure){rmBet(b.dataset.rm).catch(()=>{$("j-msg").textContent="La suppression a échoué."})}else{b.dataset.sure="1";b.textContent="Confirmer"}});
 $("t-log").addEventListener("click",async()=>{const{L,p,o}=ticketCalc(),stake=parseFloat($("t-stake").value);
-  if(!L.length||!(stake>0)){$("t-msg").textContent="Ajoutez au moins une sélection et une mise.";return}
+  if(!L.length||!(stake>0)){$("t-msg").textContent="Ajoutez au moins une sélection.";return}
   const label=L.map(l=>`${byKey[l.key].home}–${byKey[l.key].away} (${legName(l)})`).join(", ").slice(0,120);
-  try{await addBet({label,odds:+o.toFixed(3),stake,prob:p});$("t-msg").textContent="Ticket noté dans le journal."}catch(err){$("t-msg").textContent="L'enregistrement a échoué. Réessayez dans un instant."}});
+  try{await addBet({label,odds:+o.toFixed(3),stake,prob:p});$("t-msg").textContent="Combiné ajouté à votre suivi."}catch(err){$("t-msg").textContent="L'enregistrement a échoué. Réessayez dans un instant."}});
 function bootJournal(){bets=store.get("jc-bets",[]);renderJournal()}
 
 /* ---------- Resultats ---------- */
@@ -271,7 +274,7 @@ function renderResults(){
   const first=reg.length?new Date(reg[reg.length-1].created).toLocaleDateString(LOC,{day:"numeric",month:"long",year:"numeric"}):"";
   $("r-lead").textContent=reg.length?`Chaque pronostic est enregistré avant le coup d'envoi, puis comparé au score final, sans retouche. Les scores arrivent quelques heures après le match. Suivi public depuis le ${first}.`:"Le suivi public commence avec les prochains matchs.";
   const fig=(r,l)=>r.n?`<div class="fig"><b class="${r.roi>=0?"pos":"neg"}">${sgn(r.roi)}</b><span>${l} : ${r.wins} gagnés sur ${r.n}, ${pct(r.hit)}, cote moyenne ${nf(r.avg_odds)}</span></div>`:"";
-  $("r-figs").innerHTML=Sv.pick.n?fig(Sv.pick,"Pronostics")+(Sv.sure&&Sv.sure.n?`<div class="fig"><b>${pct(Sv.sure.hit)}</b><span>Paris les plus sûrs réussis : ${Sv.sure.wins} sur ${Sv.sure.n}, pour ${pct(Sv.sure.expected)} annoncés</span></div>`:"")+(Sv.pick_best&&Sv.pick_best.n?`<div class="fig"><b class="${Sv.pick_best.roi>=0?"pos":"neg"}">${sgn(Sv.pick_best.roi)}</b><span>Mêmes pronostics à la meilleure cote : ${Sv.pick_best.n} paris, cote moyenne ${nf(Sv.pick_best.avg_odds)}, contre ${sgn(Sv.pick_same.roi)} à la cote moyenne</span></div>`:"")+fig(Sv.big,"Gros favoris"):`<div class="fig"><b>${wait.length}</b><span>Pronostics en attente de résultat. Les résultats arrivent dans les jours suivant le match.</span></div>`;
+  $("r-figs").innerHTML=Sv.pick.n?fig(Sv.pick,"Pronostics")+(Sv.sure&&Sv.sure.n?`<div class="fig"><b>${pct(Sv.sure.hit)}</b><span>Paris les plus sûrs réussis : ${Sv.sure.wins} sur ${Sv.sure.n}, pour ${pct(Sv.sure.expected)} annoncés</span></div>`:"")+fig(Sv.big,"Gros favoris"):`<div class="fig"><b>${wait.length}</b><span>Pronostics en attente de résultat. Les résultats arrivent dans les jours suivant le match.</span></div>`;
   const row=x=>{const r=x.result,sig=x.signal;return `<div class="result"><div><b>${tlogo(x.home)}${esc(x.home)} – ${tlogo(x.away)}${esc(x.away)}</b><small>${esc(new Date(x.ko).toLocaleDateString(LOC,{day:"numeric",month:"short"}))} · ${esc(x.league)} · Pronostic ${esc(x.pick.label)}, ${pct(x.pick.p)}, cote ${nf(x.pick.odds)}${x.sure?` · Sûr : ${esc(x.sure.label)} ${pct(x.sure.p)}${r&&r.sure!=null?(r.sure?" ✓":" ✗"):""}`:""}</small></div>
    <div class="tick ${r?(r.pick?"pos":"neg"):""}">${r?`${r.hg} – ${r.ag} · ${r.pick?"Gagné":"Perdu"}`:x.void?"Annulé":new Date(x.ko)>new Date()?"À venir":"En attente"}</div></div>`};
   const past=[...done,...wait].filter(x=>new Date(x.ko)<=new Date()).sort((a,b)=>b.ko.localeCompare(a.ko)),soon=wait.filter(x=>new Date(x.ko)>new Date()).length;
@@ -279,7 +282,7 @@ function renderResults(){
 }
 
 /* ---------- Navigation ---------- */
-const VIEWS=["compte","publicite","confidentialite","matchs","direct","resultats","ticket","preuves","journal"];
+const VIEWS=["apropos","compte","publicite","confidentialite","matchs","direct","resultats","ticket","preuves","journal"];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"matchs";
   document.querySelectorAll("[data-view]").forEach(s=>s.hidden=s.dataset.view!==v);
   document.querySelectorAll("[data-nav]").forEach(a=>{if(a.dataset.nav===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});

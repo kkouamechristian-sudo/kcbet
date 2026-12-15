@@ -249,3 +249,12 @@ footer a{color:var(--accent)}
 .pair{display:flex;gap:6px;min-width:0}
 .pair select{flex:0 0 auto;width:auto}
 .pair input{flex:1 1 auto;min-width:0}
+
+/* Forme et statistiques des equipes */
+.fm{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;font:700 10.5px var(--body);font-style:normal;color:#fff;margin-right:2px}
+.fm-W{background:#1f9d55}.fm-D{background:#8a8f98}.fm-L{background:#d64545}
+.fmc{white-space:nowrap}
+.stt td,.stt th{text-align:center}.stt td:first-child,.stt th:first-child{text-align:left}
+.stt small{color:var(--muted);font-size:11px}
+.hero-form{display:flex;justify-content:center;margin-top:2px}
+.hero-form .fm{width:15px;height:15px;font-size:9.5px}

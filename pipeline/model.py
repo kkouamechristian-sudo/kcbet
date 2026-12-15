@@ -419,6 +419,13 @@ def main():
                        odds=None, max=None, market=p["pk"], model=p["pk"], xg=[p["lh"], p["la"]], o25=p["o25"], btts=p["btts"], score=p["score"],
                        signal=None, thin=min(seen[lg][r["home"]], seen[lg][r["away"]]) < 10, ao25=None, au25=None))
     import paris, intl
+    tables = {}
+    for f in fx:
+        if f["lg"] in L.MAIN or f["lg"] in L.NEW:
+            if f["lg"] not in tables:
+                tables[f["lg"]] = L.season_table(DATA, f["lg"], SEASONS[-1])
+            T = tables[f["lg"]]
+            f["stats"] = dict(h=T.get(f["home"]), a=T.get(f["away"]))
     rp = os.path.join(DC_PATH, "..", "site", "data", "registre.json")
     if os.path.exists(rp):
         with open(rp, encoding="utf-8") as f:

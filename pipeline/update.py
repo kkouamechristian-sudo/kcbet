@@ -18,6 +18,7 @@ SITE_DATA = os.path.join(os.path.dirname(HERE), "site", "data")
 STATE = os.path.join(SITE_DATA, "etat.json")
 REG = os.path.join(SITE_DATA, "registre.json")
 APP = os.path.join(SITE_DATA, "app.json")
+ODDS = os.path.join(SITE_DATA, "cotes.json")
 BASE = "https://www.football-data.co.uk/"
 CAL = "https://raw.githubusercontent.com/openfootball/football.json/master"
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -175,6 +176,30 @@ def logos(fixtures, reg):
     return out
 
 
+def odds_history(fixtures, now):
+    """Garde chaque releve de cotes 1 X 2 des matchs a venir ; la cote d'ouverture ESPN sert de premier point."""
+    hist = load_json(ODDS, {})
+    live = set()
+    for f in fixtures:
+        if not f.get("odds") or not f.get("id"):
+            continue
+        live.add(f["id"])
+        h = hist.setdefault(f["id"], [])
+        if not h and f.get("open") and [round(x, 2) for x in f["open"]] != [round(x, 2) for x in f["odds"]]:
+            h.append(["open"] + [round(x, 2) for x in f["open"]])
+        pt = [now.strftime("%Y-%m-%dT%H:%MZ")] + [round(x, 2) for x in f["odds"]]
+        if not h or h[-1][1:] != pt[1:]:
+            h.append(pt)
+        del h[:-40]
+        f["hist"] = h
+    keep = {}
+    for k, h in hist.items():
+        last = h[-1][0] if h else ""
+        if k in live or (last[:2] == "20" and now - datetime.fromisoformat(last.replace("Z", "+00:00")) < timedelta(days=3)):
+            keep[k] = h
+    save_json(ODDS, keep)
+
+
 def settle_espn(reg, now):
     """Scores finaux ESPN pour les matchs termines que la source principale n'a pas encore publies."""
     cache, n = {}, 0
@@ -290,6 +315,7 @@ def main():
         added = register(reg, d["fixtures"], now)
         settled = settle(reg, tmp, now) + settle_espn(reg, now)
         d["logos"] = logos(d["fixtures"], reg)
+        odds_history(d["fixtures"], now)
         d["generated"] = now.isoformat()
         d["registre"] = sorted(reg, key=lambda x: x["ko"], reverse=True)[:600]
         d["suivi"] = stats(reg)

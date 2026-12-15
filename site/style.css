@@ -258,3 +258,13 @@ footer a{color:var(--accent)}
 .stt small{color:var(--muted);font-size:11px}
 .hero-form{display:flex;justify-content:center;margin-top:2px}
 .hero-form .fm{width:15px;height:15px;font-size:9.5px}
+
+/* Evolution des cotes et des probabilites */
+.lc{width:100%;max-width:520px;display:block;margin:4px 0}
+.lc text{fill:var(--muted);font:500 10.5px var(--mono)}
+.lc-grid{stroke:var(--line);stroke-width:1}
+.lc-l{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.lc-l.s1{stroke:var(--c1)}.lc-l.sx{stroke:var(--cx)}.lc-l.s2{stroke:var(--c2)}
+.lc-d{stroke:var(--panel);stroke-width:1.5}.lc-d.s1{fill:var(--c1)}.lc-d.sx{fill:var(--cx)}.lc-d.s2{fill:var(--c2)}
+td.down,.mv.down{color:var(--good)}td.up,.mv.up{color:var(--bad)}
+.mv{font-style:normal;font-size:9px;margin-left:2px;vertical-align:1px}

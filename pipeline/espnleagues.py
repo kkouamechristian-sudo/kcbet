@@ -144,7 +144,7 @@ def fixtures(tmp, today, existing, fd_slugs):
                 pover = (1 / ov) / (1 / ov + 1 / un) if ov and un and line else None
                 lh, la = cups.fit(pm, float(line) if line else 2.5, pover)
                 is25 = line in (2.5, "2.5")
-                base.update(far=False, odds=o, max=o, market=pm, model=pm, ao25=ov if is25 else None, au25=un if is25 else None,
+                base.update(far=False, odds=o, max=o, open=cups.opening(ml), market=pm, model=pm, ao25=ov if is25 else None, au25=un if is25 else None,
                             ou=[float(line), ov, un] if pover is not None else None, sure=paris.sure(lh, la, cups.RHO, home, away, odds=o, ou=(ov, un) if is25 else None))
             else:
                 T = {k: v for k, v in tabs[s].items() if v[2] >= 3}

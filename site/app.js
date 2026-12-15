@@ -35,6 +35,25 @@ function verdict(f,i){const o=parseFloat(S.mine[f.key+i]);if(!o||o<=1)return"";c
   if(ev>=0)t+=o>=4?" Attention : sur le passé, ce type d'écart sur les grosses cotes a perdu de l'argent.":" Un écart positif reste une estimation, pas une preuve.";
   return `${esc(ISSUES[i])} : ${t}`}
 const formChips=s=>s?[...s].map(c=>`<i class="fm fm-${c}" title="${c==="W"?T("Victoire","Win"):c==="D"?T("Nul","Draw"):T("Défaite","Loss")}">${c==="W"?T("V","W"):c==="D"?T("N","D"):T("D","L")}</i>`).join(""):"";
+function lineChart(series,labels,opt){
+  /* petit graphique a lignes : series = [{name,cls,values}] ; meme echelle pour toutes */
+  const W=360,H=150,M={l:38,r:10,t:10,b:24},all=series.flatMap(s=>s.values).filter(v=>v!=null);if(!all.length)return"";
+  let lo=Math.min(...all),hi=Math.max(...all);if(hi-lo<.05){lo-=.05;hi+=.05}const pad=(hi-lo)*.1;lo-=pad;hi+=pad;
+  const n=labels.length,x=i=>M.l+(n<2?0:i*(W-M.l-M.r)/(n-1)),y=v=>M.t+(hi-v)*(H-M.t-M.b)/(hi-lo);
+  const ticks=[lo+pad,(lo+hi)/2,hi-pad];
+  return `<svg viewBox="0 0 ${W} ${H}" class="lc" role="img" aria-label="${esc(opt.label)}">${ticks.map(t=>`<line x1="${M.l}" x2="${W-M.r}" y1="${y(t)}" y2="${y(t)}" class="lc-grid"/><text x="${M.l-5}" y="${y(t)+4}" text-anchor="end">${opt.fmt(t)}</text>`).join("")}
+   <text x="${M.l}" y="${H-6}">${esc(labels[0])}</text><text x="${W-M.r}" y="${H-6}" text-anchor="end">${esc(labels[n-1])}</text>
+   ${series.map(s=>`<polyline class="lc-l ${s.cls}" points="${s.values.map((v,i)=>v==null?"":`${x(i)},${y(v)}`).filter(Boolean).join(" ")}"/>${s.values.map((v,i)=>v==null?"":`<circle class="lc-d ${s.cls}" cx="${x(i)}" cy="${y(v)}" r="${i===n-1?3.5:2}"><title>${esc(s.name)} · ${esc(labels[i])} : ${opt.fmt(v)}</title></circle>`).join("")}`).join("")}</svg>`}
+const histLabel=t=>t==="open"?T("Ouverture","Opening"):new Date(t).toLocaleString(LOC,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+function oddsTrend(f){const h=f.hist;if(!h||h.length<2)return null;const a=h[0],b=h[h.length-1];return[1,2,3].map(k=>b[k]/a[k]-1)}
+function oddsHistHTML(f){const h=f.hist;if(!f.odds)return"";
+  if(!h||h.length<2)return `<p class="lead">${T("Évolution des cotes : un seul relevé pour l'instant. Les suivants s'ajouteront à chaque mise à jour.","Odds movement: only one reading so far. More are added at every update.")}</p>`;
+  const N=[f.home,T("Nul","Draw"),f.away],tr=oddsTrend(f);
+  const chart=lineChart([1,2,3].map((k,i)=>({name:N[i],cls:["s1","sx","s2"][i],values:h.map(r=>r[k])})),h.map(r=>histLabel(r[0])),{label:T("Évolution des cotes 1 X 2","1X2 odds movement"),fmt:v=>nf(v)});
+  return `<h2>${T("Évolution des cotes","Odds movement")}</h2>${chart}
+   <div class="scroll"><table class="stt"><thead><tr><th>${T("Issue","Outcome")}</th><th>${esc(histLabel(h[0][0]))}</th><th>${T("Actuelle","Current")}</th><th>${T("Variation","Change")}</th></tr></thead><tbody>
+   ${[1,2,3].map((k,i)=>`<tr><td><i class="dot ${["s1","sx","s2"][i]}"></i> ${esc(N[i])}</td><td>${nf(h[0][k])}</td><td>${nf(h[h.length-1][k])}</td><td class="${tr[i]<-.005?"down":tr[i]>.005?"up":""}">${tr[i]<-.005?"▼":tr[i]>.005?"▲":"="} ${sgn(tr[i])}</td></tr>`).join("")}</tbody></table></div>
+   <p class="lead">${T(`${h.length} relevés. Une cote qui baisse veut dire que le marché croit davantage à cette issue.`,`${h.length} readings. Falling odds mean the market believes more in that outcome.`)}</p>`}
 function statsHTML(f){const st=f.stats;if(!st||(!st.h&&!st.a))return"";
   const full=[st.h,st.a].some(x=>x&&x.gp);
   const row=(name,x)=>`<tr><td>${tlogo(name)}${esc(name)}</td>${full?`<td>${x&&x.rank?`${x.rank}<small>/${x.n||"?"}</small>`:"–"}</td><td>${x&&x.pts!=null?x.pts:"–"}</td><td>${x&&x.gp?x.gp:"–"}</td><td>${x&&x.gf!=null?nf(x.gf,1)+" – "+nf(x.ga,1):"–"}</td>`:""}<td class="fmc">${x&&x.form?formChips(x.form):"–"}</td></tr>`;
@@ -43,7 +62,7 @@ function detailHTML(f){
   const pO=devig2(f.ao25,f.au25),inT=(S.ticket||[]).filter(l=>l.key===f.key).map(l=>l.i);
   const rows=ISSUES.map((n,i)=>`<tr><td>${n==="1"?esc(f.home):n==="2"?esc(f.away):"Nul"}</td><td>${pct(f.market[i])}</td><td>${nf(1/f.market[i])}</td>${!f.odds?"":`<td>${nf(f.odds[i])}</td><td>${nf(f.max[i])}</td>`}
   ${!f.odds?"":`<td><button class="ghost" type="button" data-add="${f.key}" data-i="${i}">${inT.includes(i)?"Retirer":"Au combiné"}</button></td>`}</tr>`).join("");
-  return `${statsHTML(f)}${barHTML(f.market)}${f.sure?`<p class="note">Pari le plus sûr : <b>${esc(f.sure.label)}</b>, ${pct(f.sure.p)}, ${f.sure.odds?"cote "+nf(f.sure.odds):"cote équivalente "+nf(1/f.sure.p)}.</p>`:""}${f.est?`<p class="warnbox">Prévision tirée du classement actuel (buts marqués et encaissés), sans cote du marché. Méthode simple, non testée, qui ne compte pas dans nos résultats.</p>`:""}${f.cup?`<p class="note">Coupe d'Europe : probabilités tirées des cotes DraftKings relayées par ESPN, marge retirée${f.ou?`, et de la ligne de buts à ${String(f.ou[0]).replace(".",",")}`:""}. Ces pronostics comptent dans nos résultats.</p>`:""}${f.intl?`<p class="warnbox">Sélections nationales : probabilités tirées du classement Elo (${f.elo[0]} contre ${f.elo[1]}), sans cote du marché. Méthode testée sur ${D.intl_test?D.intl_test.n.toLocaleString(LOC):"?"} matchs récents, plus précise que le hasard, non comparée aux cotes.</p>`:f.far?'<p class="warnbox">Prévision Dixon-Coles seule, sans cote du marché, donc moins précise. La date peut changer, et elle ne compte pas dans nos résultats.</p>':""}
+  return `${statsHTML(f)}${barHTML(f.market)}${oddsHistHTML(f)}${f.sure?`<p class="note">Pari le plus sûr : <b>${esc(f.sure.label)}</b>, ${pct(f.sure.p)}, ${f.sure.odds?"cote "+nf(f.sure.odds):"cote équivalente "+nf(1/f.sure.p)}.</p>`:""}${f.est?`<p class="warnbox">Prévision tirée du classement actuel (buts marqués et encaissés), sans cote du marché. Méthode simple, non testée, qui ne compte pas dans nos résultats.</p>`:""}${f.cup?`<p class="note">Coupe d'Europe : probabilités tirées des cotes DraftKings relayées par ESPN, marge retirée${f.ou?`, et de la ligne de buts à ${String(f.ou[0]).replace(".",",")}`:""}. Ces pronostics comptent dans nos résultats.</p>`:""}${f.intl?`<p class="warnbox">Sélections nationales : probabilités tirées du classement Elo (${f.elo[0]} contre ${f.elo[1]}), sans cote du marché. Méthode testée sur ${D.intl_test?D.intl_test.n.toLocaleString(LOC):"?"} matchs récents, plus précise que le hasard, non comparée aux cotes.</p>`:f.far?'<p class="warnbox">Prévision Dixon-Coles seule, sans cote du marché, donc moins précise. La date peut changer, et elle ne compte pas dans nos résultats.</p>':""}
   <div class="scroll"><table><thead><tr><th>Issue</th><th>Proba</th><th>Cote équivalente</th>${!f.odds?"":"<th>Moyenne</th><th>Meilleure</th>"}${!f.odds?"":"<th></th>"}</tr></thead><tbody>${rows}</tbody></table></div>
   
   <p class="verdict" id="v-${f.key}" role="status">${[0,1,2].map(i=>verdict(f,i)).filter(Boolean).join("<br>")}</p>
@@ -87,7 +106,7 @@ function renderMatches(){
       h+=`<article class="match${on?" live":""}"><button class="mhead" type="button" data-open="${f.key}" aria-expanded="${open}">
         <span class="time${ev&&ev.state==="in"?" now":""}">${esc(tm)}</span>
         <span class="teams"><span>${tlogo(f.home)}${esc(f.home)}</span><span>${tlogo(f.away)}${esc(f.away)}</span><span class="bar" aria-hidden="true">${[["s1",0],["sx",1],["s2",2]].map(([c,k])=>`<i class="${c}" style="width:${pm[k]*100}%"></i>`).join("")}</span></span>
-        ${on?`<span class="scoreb"><b>${ev.hg}</b><b>${ev.ag}</b></span>`:f.odds?`<span class="odds">${f.odds.map((o,k)=>`<span class="${k===i?"best":""}">${nf(o)}</span>`).join("")}</span>`:""}
+        ${on?`<span class="scoreb"><b>${ev.hg}</b><b>${ev.ag}</b></span>`:f.odds?`<span class="odds">${f.odds.map((o,k)=>{const t=oddsTrend(f),m=t&&Math.abs(t[k])>=.03?(t[k]<0?'<i class="mv down" aria-label="en baisse">▼</i>':'<i class="mv up" aria-label="en hausse">▲</i>'):"";return `<span class="${k===i?"best":""}">${nf(o)}${m}</span>`}).join("")}</span>`:""}
         <span class="pred"><b>${esc([f.home,"Nul",f.away][i])}</b><small>${pct(m)}${lp?" en direct":ev&&ev.state==="post"?" avant match":f.odds?` · ${nf(f.odds[i])}`:""}</small><span class="tags">${big(f)?'<span class="tag">Favori</span>':""}</span></span>
         ${su&&!on?`<span class="surec" data-pre="${T("Plus sûr :","Safest:")}"><b>${esc(su.label)}</b><small>${pct(su.p)} · ${su.odds?nf(su.odds):"≈ "+nf(1/su.p)}</small></span>`:""}</button>
         ${open?`<div class="detail">${detailHTML(f)}</div>`:""}</article>`}}

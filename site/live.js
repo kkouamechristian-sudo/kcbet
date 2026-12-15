@@ -22,6 +22,14 @@ function liveState(ev){const m=parseInt(ev.clock,10)||0,ht=/HALFTIME/.test(ev.na
   return{min,left:Math.max(.005,(94-min)/94),hg:ev.hg,ag:ev.ag,redH:ev.redH,redA:ev.redA}}
 function clockLabel(ev){if(ev.state==="pre")return new Date(ev.date).toLocaleTimeString(LOC,{hour:"2-digit",minute:"2-digit"});if(ev.state==="post")return/POSTPONED|CANCELED|ABANDONED/.test(ev.name)?"Reporté":"Fin";if(/HALFTIME/.test(ev.name))return"MT";return ev.clock.replace("'","")+"'"}
 function liveProbs(ev){if(!ev.fx||!ev.fx.lam||ev.state!=="in")return null;return result1x2(liveCells(ev.fx,liveState(ev)).cells)}
+const LH=(()=>{try{return JSON.parse(sessionStorage.getItem("kc-lh")||"{}")}catch(e){return{}}})();
+function liveRecord(){for(const e of V.events.values()){if(e.state!=="in")continue;const p=liveProbs(e);if(!p)continue;const m=liveState(e).min,h=LH[e.id]=LH[e.id]||[];
+    const pt=[m,+p[0].toFixed(3),+p[1].toFixed(3),+p[2].toFixed(3),e.hg+"-"+e.ag];const l=h[h.length-1];if(!l||l[0]!==m||l[4]!==pt[4])h.push(pt);if(h.length>120)h.shift()}
+  try{sessionStorage.setItem("kc-lh",JSON.stringify(LH))}catch(e){}}
+function liveHistHTML(e){const h=LH[e.id];if(!h||h.length<2)return `<p class="lead">${T("Évolution en direct : elle se construit tant que cette page reste ouverte.","Live movement: it builds up while this page stays open.")}</p>`;
+  const N=[e.fx.home,T("Nul","Draw"),e.fx.away];
+  return `<h2>${T("Évolution pendant le match","In-play movement")}</h2>${lineChart([1,2,3].map((k,i)=>({name:N[i],cls:["s1","sx","s2"][i],values:h.map(r=>r[k])})),h.map(r=>`${r[0]}' (${r[4]})`),{label:T("Probabilités en direct","Live probabilities"),fmt:v=>pct(v)})}
+   <p class="lead">${T("Probabilités recalculées par kcbet depuis l'ouverture de cette page. Les cotes en direct des bookmakers ne sont pas disponibles gratuitement : la cote équivalente actuelle est ","Probabilities recomputed by kcbet since this page was opened. Bookmakers' live odds are not freely available: the current equivalent odds are ")}${[1,2,3].map(k=>nf(1/Math.max(h[h.length-1][k],.001))).join(" · ")}.</p>`}
 function marketsHTML(f,st){return allMarkets(f,st).map((g,i)=>`<details class="mk"${i===0?" open":""}><summary>${esc(g.t)}</summary><div class="scroll"><table><tbody>${g.rows.map(([l,p])=>`<tr><td>${esc(l)}</td><td>${pct(p,p<.1?1:0)}</td><td>${p>.002?nf(1/p):"–"}</td>${st?"":`<td><button class="ghost" type="button" data-mk="${f.key}" data-l="${esc(g.t+" : "+l)}" data-p="${p}">Au combiné</button></td>`}</tr>`).join("")}</tbody></table></div></details>`).join("")}
 function leagueName(ev){return ev.lg?(LG[ev.lg]||(typeof D!=="undefined"&&ev.lg)):CUPS[ev.slug]||ev.slug}
 function renderLive(){
@@ -39,7 +47,7 @@ function renderLive(){
         <span class="teams"><span>${tlogo("",e.hl)}${esc(e.home)}${e.redH?` <i class="red" aria-label="${e.redH} carton rouge"></i>`:""}</span><span>${tlogo("",e.al)}${esc(e.away)}${e.redA?` <i class="red" aria-label="${e.redA} carton rouge"></i>`:""}</span>${pm?`<span class="bar" aria-hidden="true">${[["s1",0],["sx",1],["s2",2]].map(([c,k])=>`<i class="${c}" style="width:${pm[k]*100}%"></i>`).join("")}</span>`:""}</span>
         ${e.state==="pre"?"":`<span class="scoreb"><b>${e.hg}</b><b>${e.ag}</b></span>`}
         <span class="pred">${pm&&e.state!=="post"?`<b>${esc(lab)}</b><small>${pct(pm[i])}${e.state==="in"?" en direct":""}</small>`:e.state==="post"||e.fx?"":'<small>Pas de pronostic</small>'}</span></button>
-        ${open&&e.fx?`<div class="detail">${e.state==="in"?`<p class="note">Pronostic recalculé avec le score, le temps restant et les cartons rouges connus. Méthode non testée sur l'historique.</p>${marketsHTML(e.fx,liveState(e))}`:`${marketsHTML(e.fx)}`}</div>`:""}</article>`}}
+        ${open&&e.fx?`<div class="detail">${e.state==="in"?`${liveHistHTML(e)}<p class="note">Pronostic recalculé avec le score, le temps restant et les cartons rouges connus. Méthode non testée sur l'historique.</p>${marketsHTML(e.fx,liveState(e))}`:`${marketsHTML(e.fx)}`}</div>`:""}</article>`}}
   $("l-list").innerHTML=h||'<p class="lead" style="padding:12px">Aucun match dans cette liste pour le moment.</p>';
 }
 async function pull(slug){const r=await fetch(ESPN+slug+"/scoreboard");if(!r.ok)throw new Error(slug);const d=await r.json();
@@ -51,7 +59,7 @@ async function tick(){if(V.busy||document.hidden)return;V.busy=true;
   const fullRun=Date.now()-V.full>3e5,list=fullRun?slugsToday():activeSlugs();let ok=0,bad=0;
   for(let i=0;i<list.length;i+=5){const r=await Promise.allSettled(list.slice(i,i+5).map(pull));r.forEach(x=>x.status==="fulfilled"?ok++:bad++)}
   if(fullRun)V.full=Date.now();V.err=!ok&&bad>0;if(ok)V.at=Date.now();V.busy=false;
-  window.LIVE=new Map();for(const e of V.events.values())if(e.fx)window.LIVE.set(e.fx.key,e);
+  liveRecord();window.LIVE=new Map();for(const e of V.events.values())if(e.fx)window.LIVE.set(e.fx.key,e);
   renderLive();renderTicker();if(typeof renderHero==="function")renderHero();
   const a=document.activeElement;if(!$("m-list").closest("section").hidden&&!(a&&a.closest&&a.closest("#m-list")&&a.tagName==="INPUT"))renderMatches()}
 $("l-list").addEventListener("click",e=>{const b=e.target.closest("[data-ev]");if(b){const k=b.dataset.ev;V.open.has(k)?V.open.delete(k):V.open.add(k);renderLive();return}

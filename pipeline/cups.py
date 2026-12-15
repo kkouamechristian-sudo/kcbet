@@ -28,6 +28,15 @@ def pick(side):
     return dec((side.get("close") or {}).get("odds")) or dec((side.get("open") or {}).get("odds"))
 
 
+def pick_open(side):
+    return dec(((side or {}).get("open") or {}).get("odds"))
+
+
+def opening(ml):
+    o = [pick_open(ml.get("home")), pick_open(ml.get("draw")), pick_open(ml.get("away"))]
+    return o if all(x and x > 1 for x in o) else None
+
+
 def fit(pm, line, pover, x0=(1.4, 1.1)):
     """Buts attendus qui reproduisent les probabilites 1 X 2 du marche, et le plus/moins quand il existe."""
     def loss(x):
@@ -81,7 +90,7 @@ def fixtures(data, today):
             is25 = line in (2.5, "2.5")
             out.append(dict(lg=lg, league=nom, country="Europe", top=False, cup=True, far=False, espn=e["id"], ko=ko.isoformat(),
                             date=ko.strftime("%d/%m/%Y"), time=ko.strftime("%H:%M"), home=home, away=away, odds=o, max=o,
-                            market=pm, model=pm, lam=[lh, la], rho=RHO, cc=None, xg=[lh, la], o25=P["O2.5"][1], btts=P["BTTS"][1],
+                            market=pm, model=pm, lam=[lh, la], rho=RHO, open=opening(ml), cc=None, xg=[lh, la], o25=P["O2.5"][1], btts=P["BTTS"][1],
                             score=f"{i}-{j}", signal=None, thin=False, ao25=ov if is25 else None, au25=un if is25 else None,
                             ou=[float(line), ov, un] if pover is not None else None,
                             sure=paris.sure(lh, la, RHO, home, away, odds=o, ou=(ov, un) if is25 else None),

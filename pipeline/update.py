@@ -93,18 +93,20 @@ def mid(f):
     return re.sub(r"[^A-Za-z0-9]", "", f"{f['date']}{f['home']}{f['away']}")
 
 
+def stamp(fixtures):
+    """Identifiant et heure universelle ; football-data donne l'heure de Londres."""
+    for f in fixtures:
+        f["id"] = mid(f)
+        if not (f.get("espn") or f.get("af")):
+            hh, mm = (f["time"] or "12:00").split(":")[:2]
+            f["ko"] = pdate(f["date"]).replace(hour=int(hh), minute=int(mm), tzinfo=LONDON).astimezone(timezone.utc).isoformat()
+
+
 def register(reg, fixtures, now):
     known = {r["id"] for r in reg}
     added = 0
     for f in fixtures:
-        d = pdate(f["date"])
-        hh, mm = (f["time"] or "12:00").split(":")[:2]
-        ko = d.replace(hour=int(hh), minute=int(mm), tzinfo=LONDON).astimezone(timezone.utc)
-        f["id"] = mid(f)
-        if f.get("espn") or f.get("af"):
-            ko = datetime.fromisoformat(f["ko"])
-        else:
-            f["ko"] = ko.isoformat()
+        ko = datetime.fromisoformat(f["ko"])
         if f["far"] or f["id"] in known or ko <= now or ko - now > timedelta(days=15):  # trop tot : cote encore fragile
             continue
         if any(r["lg"] == f["lg"] and r["date"] == f["date"] and espn.same_match(r["home"], r["away"], f["home"], f["away"])[0] for r in reg):
@@ -332,6 +334,7 @@ def main():
             d = json.load(f)
         if d["n_pred"] < 2000 or d["metrics"]["test"]["n"] < 1:
             raise RuntimeError("donnees insuffisantes, mise a jour annulee")
+        stamp(d["fixtures"])
         # Un match deja commence garde le pronostic calcule avant le coup d'envoi, et reste affiche jusqu'a la fin de la journee.
         key = lambda f: f.get("espn") or mid(f)
         begun = {key(f): f for f in load_json(APP, {}).get("fixtures", []) if f.get("ko") and now.date().isoformat() <= f["ko"][:10] and datetime.fromisoformat(f["ko"]) <= now}
@@ -352,6 +355,7 @@ def main():
         for x in small:
             f = apifootball.predict(x, store)
             (d["fixtures"] if f else d["autres"]).append(f or x)
+        stamp(d["fixtures"])
         d["fixtures"].sort(key=lambda f: (pdate(f["date"]), f["time"]))
         print("petits championnats", len(small), "avec cotes", sum(bool(f.get("af") and f["odds"]) for f in d["fixtures"]), "avec moyennes", sum(bool(f.get("moy")) for f in d["fixtures"]), "lectures restantes", apifootball.LEFT)
         reg = load_json(REG, [])

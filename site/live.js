@@ -32,7 +32,7 @@ function setOdds(f,od){if(!f.espn){f.dk=od.o;return}
 /* Petits championnats : scores releves toutes les 20 minutes environ, minute estimee entre deux releves. */
 const DIRECT="https://raw.githubusercontent.com/kkouamechristian-sudo/kcbet/direct/direct.json",SM={at:0,m:{},read:0};
 const SMALL=[...D.fixtures,...AUT].filter(f=>f.af&&Math.abs(new Date(f.ko)-Date.now())<864e5);
-async function pullSmall(){const now=Date.now();if(now-SM.read>12e4&&SMALL.some(f=>{const d=now-new Date(f.ko);return d>0&&d<108e5})){SM.read=now;try{const r=await fetch(DIRECT);if(r.ok){const j=await r.json();SM.at=new Date(j.at).getTime();SM.m=j.m}}catch(e){}}
+async function pullSmall(){const now=Date.now();if(now-SM.read>12e4&&SMALL.some(f=>{const d=now-new Date(f.ko);return d>0&&d<108e5})){SM.read=now;try{const r=await fetch(DIRECT,{cache:"no-store"});if(r.ok){const j=await r.json();SM.at=new Date(j.at).getTime();SM.m=j.m}}catch(e){}}
   const g=new Date(D.generated).getTime(),day=new Date().toDateString();
   for(const[k,v]of V.events)if(v.slug==="af")V.events.delete(k);
   for(const f of SMALL){let r=SM.m[f.af],at=SM.at;if(!r||at<g&&f.st!=="pre"){r=[f.st,"",null,f.hs,f.as_];at=g}

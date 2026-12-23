@@ -435,12 +435,16 @@ def main():
         f["sure"] = paris.sure(f["lam"][0], f["lam"][1], f["rho"], f["home"], f["away"], odds=f["odds"], ou=(f["ao25"], f["au25"]))
     ifx, itest = intl.fixtures(DATA, today)
     fx += ifx
-    import cups
-    cfx = cups.fixtures(DATA, today)
+    import clubs, cups
+    force, cache = None, os.path.join(DC_PATH, "..", "site", "data", "clubs.json")
+    if os.path.exists(cache):
+        with open(cache, encoding="utf-8") as f:
+            force = clubs.Strength(clubs.flat(json.load(f)), today.isoformat())
+    cfx = cups.fixtures(DATA, today, force)
     fx += cfx
     import espnleagues
     fd_slugs = {v: k for k, v in L.ESPN.items() if k not in ("UCL", "UEL", "UECL")}
-    efx = espnleagues.fixtures(DATA, today, fx, fd_slugs)
+    efx = espnleagues.fixtures(DATA, today, fx, fd_slugs, force)
     for f in efx:
         if f["league"] is None:
             f["country"], f["league"] = L.info(f["lg"])
@@ -449,10 +453,11 @@ def main():
     print("coupes d'Europe", len(cfx))
     print("selections", len(ifx), itest)
     fx.sort(key=lambda f: (date(f["date"]), f["time"]))
+    CLUB_TEST = dict(n=1364, ll=0.9457, ll_base=1.0395, hit=0.559, announced=0.54)  # coupes, juillet a decembre 2026, reglages choisis avant
     lab = lambda z: f"20{z[:2]}-{z[2:]}"
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dc_test.json"), encoding="utf-8") as f:
         dc = json.load(f)
-    out = dict(dc=dc, intl_test=itest, code_calib=paris.ADJ, fetched=FETCHED, test_label=lab(SEASONS[-1]), first_label=lab(SEASONS[0]), mid_label=lab(SEASONS[1]), first_eval=f"20{SEASONS[1][:2]}", weight=b, metrics=res, table=table, calib=calib, fixtures=fx, last_result=now.strftime("%Y-%m-%d"),
+    out = dict(dc=dc, intl_test=itest, club_test=CLUB_TEST, code_calib=paris.ADJ, fetched=FETCHED, test_label=lab(SEASONS[-1]), first_label=lab(SEASONS[0]), mid_label=lab(SEASONS[1]), first_eval=f"20{SEASONS[1][:2]}", weight=b, metrics=res, table=table, calib=calib, fixtures=fx, last_result=now.strftime("%Y-%m-%d"),
                n_matches=len(ms), n_pred=len(preds), n_xg=sum(m["hx"] is not None for m in ms),
                params=dict(half_life=HALF_LIFE, xg_w=XG_W, prior_k=PRIOR_K, rho=RHO))
     with open(OUT, "w", encoding="utf-8") as f:

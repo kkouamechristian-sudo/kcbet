@@ -4,7 +4,7 @@ function crest(name){const u=LOGO[name];if(u)return `<span class="crest crest-im
   return `<span class="crest" style="--h:${h}" aria-hidden="true">${esc(ini)}</span>`}
 function heroPick(){const now=Date.now(),out=[];
   const live=window.LIVE?[...window.LIVE.values()].filter(e=>e.state==="in"&&e.fx):[];
-  const pri=f=>f.cup?2:f.top?1:0;live.sort((a,b)=>pri(b.fx)-pri(a.fx));live.slice(0,3).forEach(e=>out.push({f:e.fx,ev:e}));
+  const pri=prio;live.sort((a,b)=>pri(b.fx)-pri(a.fx));live.slice(0,3).forEach(e=>out.push({f:e.fx,ev:e}));
   const up=D.fixtures.filter(f=>(!f.far||f.intl||f.est)&&new Date(f.ko).getTime()>now&&new Date(f.ko).getTime()-now<48*36e5&&!out.some(o=>o.f.key===f.key));
   up.sort((a,b)=>(pri(b)-pri(a))||((a.intl?1:0)-(b.intl?1:0))||(new Date(a.ko)-new Date(b.ko)));
   up.slice(0,8-out.length).forEach(f=>out.push({f,ev:null}));
@@ -34,7 +34,7 @@ $("hero").addEventListener("click",e=>{const b=e.target.closest("[data-hero],[da
   const a=b.dataset.hero;
   if(a==="prev"||a==="next"){H.i=(H.i+(a==="next"?1:H.list.length-1))%H.list.length;renderHero();return}
   if(a==="ticket"&&f.sure){addMarket(f.key,f.sure.label,f.sure.p);return}
-  if(a==="open"){S.day=f.date;S.kind="all";S.league="all";S.open.add(f.key);location.hash="matchs";renderMatches();
+  if(a==="open"){S.day=f.date;S.q="";$("f-q").value="";S.kind="all";S.league="all";S.open.add(f.key);location.hash="matchs";renderMatches();
     const el=document.querySelector(`[data-open="${f.key}"]`);if(el)el.scrollIntoView({behavior:"smooth",block:"center"})}});
 $("hero").addEventListener("pointerenter",()=>H.hold=true);$("hero").addEventListener("pointerleave",()=>H.hold=false);
 $("hero").addEventListener("focusin",()=>H.hold=true);$("hero").addEventListener("focusout",()=>H.hold=false);

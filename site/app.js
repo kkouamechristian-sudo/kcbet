@@ -24,8 +24,11 @@ const DCR=D.dc.sets.all.regle_avg;
 const pickLabel=f=>[f.home,"Nul",f.away][f.market.indexOf(Math.max(...f.market))];
 const devig2=(a,b)=>a&&b?(1/a)/(1/a+1/b):null;
 
+const plain=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const tr2=(a,b)=>T(a,b);
+const prio=f=>f.pri||(f.cup?1:f.top?2:0);
 /* ---------- Matchs ---------- */
-const S={league:"all",day:"",kind:"all",open:new Set(),mine:{},ticket:store.get("jc-ticket",null),stake:store.get("jc-stake",1000),period:"all"};
+const S={q:"",league:"all",day:"",kind:"all",open:new Set(),mine:{},ticket:store.get("jc-ticket",null),stake:store.get("jc-stake",1000),period:"all"};
 function chips(el,items,cur,fn){el.innerHTML=items.map(([v,l])=>`<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${v===cur}">${esc(l)}</button>`).join("");
   el.onclick=e=>{const b=e.target.closest("button");if(b)fn(b.dataset.v)}}
 function barHTML(p){return `<div class="bar" role="img" aria-label="Domicile ${pct(p[0])}, nul ${pct(p[1])}, extérieur ${pct(p[2])}">${[["s1",0],["sx",1],["s2",2]].map(([c,i])=>`<i class="${c}" style="width:${p[i]*100}%"></i>`).join("")}</div>
@@ -62,7 +65,7 @@ function detailHTML(f){
   const pO=devig2(f.ao25,f.au25),inT=(S.ticket||[]).filter(l=>l.key===f.key).map(l=>l.i);
   const rows=ISSUES.map((n,i)=>`<tr><td>${n==="1"?esc(f.home):n==="2"?esc(f.away):"Nul"}</td><td>${pct(f.market[i])}</td><td>${nf(1/f.market[i])}</td>${!f.odds?"":`<td>${nf(f.odds[i])}</td><td>${nf(f.max[i])}</td>`}
   ${!f.odds?"":`<td><button class="ghost" type="button" data-add="${f.key}" data-i="${i}">${inT.includes(i)?"Retirer":"Au combiné"}</button></td>`}</tr>`).join("");
-  return `${statsHTML(f)}${barHTML(f.market)}${oddsHistHTML(f)}${f.sure?`<p class="note">Pari le plus sûr : <b>${esc(f.sure.label)}</b>, ${pct(f.sure.p)}, ${f.sure.odds?"cote "+nf(f.sure.odds):"cote équivalente "+nf(1/f.sure.p)}.</p>`:""}${f.est?`<p class="warnbox">Prévision tirée du classement actuel (buts marqués et encaissés), sans cote du marché. Méthode simple, non testée, qui ne compte pas dans nos résultats.</p>`:""}${f.cup?`<p class="note">Coupe d'Europe : probabilités tirées des cotes DraftKings relayées par ESPN, marge retirée${f.ou?`, et de la ligne de buts à ${String(f.ou[0]).replace(".",",")}`:""}. Ces pronostics comptent dans nos résultats.</p>`:""}${f.intl?`<p class="warnbox">Sélections nationales : probabilités tirées du classement Elo (${f.elo[0]} contre ${f.elo[1]}), sans cote du marché. Méthode testée sur ${D.intl_test?D.intl_test.n.toLocaleString(LOC):"?"} matchs récents, plus précise que le hasard, non comparée aux cotes.</p>`:f.far?'<p class="warnbox">Prévision Dixon-Coles seule, sans cote du marché, donc moins précise. La date peut changer, et elle ne compte pas dans nos résultats.</p>':""}
+  return `${statsHTML(f)}${barHTML(f.market)}${oddsHistHTML(f)}${f.sure?`<p class="note">Pari le plus sûr : <b>${esc(f.sure.label)}</b>, ${pct(f.sure.p)}, ${f.sure.odds?"cote "+nf(f.sure.odds):"cote équivalente "+nf(1/f.sure.p)}.</p>`:""}${f.club?`<p class="warnbox">${T(`Pas encore de cote pour ce match : probabilités tirées de la force des deux clubs, estimée sur leurs résultats des 24 derniers mois. Méthode testée sur ${D.club_test?D.club_test.n.toLocaleString(LOC):"?"} matchs de coupe : favori donné à ${D.club_test?pct(D.club_test.announced):"?"} en moyenne, gagnant dans ${D.club_test?pct(D.club_test.hit):"?"} des cas. Le pronostic compté dans nos résultats sera fixé quand les cotes sortiront.`,`No odds yet: probabilities come from both clubs' strength, estimated from their results over the last 24 months. Method tested on ${D.club_test?D.club_test.n.toLocaleString(LOC):"?"} cup matches: favourite given ${D.club_test?pct(D.club_test.announced):"?"} on average, won ${D.club_test?pct(D.club_test.hit):"?"} of the time. The prediction counted in our results is set once odds are published.`)}</p>`:""}${f.cup?`<p class="note">${T("Match de coupe : le pronostic porte sur les 90 minutes, sans prolongation ni tirs au but.","Cup match: the prediction covers 90 minutes, excluding extra time and penalties.")}</p>`:""}${f.est&&!f.club?`<p class="warnbox">Prévision tirée du classement actuel (buts marqués et encaissés), sans cote du marché. Méthode simple, non testée, qui ne compte pas dans nos résultats.</p>`:""}${f.uefa&&f.odds?`<p class="note">Coupe d'Europe : probabilités tirées des cotes DraftKings relayées par ESPN, marge retirée${f.ou?`, et de la ligne de buts à ${String(f.ou[0]).replace(".",",")}`:""}. Ces pronostics comptent dans nos résultats.</p>`:""}${f.intl?`<p class="warnbox">Sélections nationales : probabilités tirées du classement Elo (${f.elo[0]} contre ${f.elo[1]}), sans cote du marché. Méthode testée sur ${D.intl_test?D.intl_test.n.toLocaleString(LOC):"?"} matchs récents, plus précise que le hasard, non comparée aux cotes.</p>`:f.far&&!f.est?'<p class="warnbox">Prévision Dixon-Coles seule, sans cote du marché, donc moins précise. La date peut changer, et elle ne compte pas dans nos résultats.</p>':""}
   <div class="scroll"><table><thead><tr><th>Issue</th><th>Proba</th><th>Cote équivalente</th>${!f.odds?"":"<th>Moyenne</th><th>Meilleure</th>"}${!f.odds?"":"<th></th>"}</tr></thead><tbody>${rows}</tbody></table></div>
   
   <p class="verdict" id="v-${f.key}" role="status">${[0,1,2].map(i=>verdict(f,i)).filter(Boolean).join("<br>")}</p>
@@ -75,7 +78,7 @@ function detailHTML(f){
   </div>
   ${f.thin?'<p class="note">Trop peu de matchs joués par une équipe : probabilités Dixon-Coles fragiles, pas de signal.</p>':""}
   <h2>Tous les types de paris</h2>
-  <p class="lead">${f.est?"Calculé avec le classement actuel.":f.intl?"Calculé avec le classement Elo.":f.far?"Calculé avec Dixon-Coles.":"Calculé à partir des cotes du match."} Colonnes : probabilité, puis cote équivalente à cette probabilité.${f.cc&&(f.cc[0]||f.cc[1])?" Corners et cartons : moyennes récentes des équipes, estimation simple non testée.":""}</p>
+  <p class="lead">${f.club?T("Calculé avec la force des clubs.","Computed from club strength."):f.est?"Calculé avec le classement actuel.":f.intl?"Calculé avec le classement Elo.":f.far?"Calculé avec Dixon-Coles.":"Calculé à partir des cotes du match."} Colonnes : probabilité, puis cote équivalente à cette probabilité.${f.cc&&(f.cc[0]||f.cc[1])?" Corners et cartons : moyennes récentes des équipes, estimation simple non testée.":""}</p>
   ${marketsHTML(f)}
   ${big(f)&&f.top?`<p class="note">Gros favori : ${BIG.all.wins} gagnés sur ${BIG.all.n} sur l'historique, soit ${sgn(BIG.all.roi)} de rendement (fourchette ${sgn(BIG.all.lo)} à ${sgn(BIG.all.hi)}). Ce n'est pas prouvé.</p>`:""}`}
 function dayChip(d,i){const t=parseD(d),now=new Date();now.setHours(0,0,0,0);const n=Math.round((t-now)/864e5);
@@ -84,27 +87,29 @@ function renderMatches(){
   const have=[...new Set(D.fixtures.map(f=>f.date))].sort((a,b)=>parseD(a)-parseD(b)),days=[];
   if(have.length){const t0=new Date();t0.setHours(0,0,0,0);const end=parseD(have[have.length-1]);for(let t=new Date(Math.min(t0,parseD(have[0])));t<=end;t.setDate(t.getDate()+1)){if(t<t0)continue;days.push(String(t.getDate()).padStart(2,"0")+"/"+String(t.getMonth()+1).padStart(2,"0")+"/"+t.getFullYear())}}
   if(!days.includes(S.day))S.day=days.find(d=>have.includes(d))||days[0]||"";
-  const onDay=f=>f.date===S.day,kindOk=f=>S.kind==="all"||(S.kind==="big"?big(f):S.kind==="sig"?!!f.signal:S.kind==="sure"?!!(f.sure&&f.sure.p>=.7):f.far&&!f.intl&&!f.est);
-  const lgs=[...new Set(D.fixtures.map(f=>f.lg))].sort((a,b)=>{const x=D.fixtures.find(f=>f.lg===a),y=D.fixtures.find(f=>f.lg===b);return ((y.cup?2:y.top?1:0)-(x.cup?2:x.top?1:0))||LG[a].localeCompare(LG[b],"fr")});
+  const multi=!!S.q||S.kind==="cup",q=plain(S.q),nowT=Date.now()-3*36e5;
+  const onDay=f=>S.q?plain(f.home+" "+f.away+" "+LG[f.lg]).includes(q):S.kind==="cup"?!!f.cup&&new Date(f.ko).getTime()>nowT:f.date===S.day,kindOk=f=>S.kind==="all"||S.kind==="cup"||(S.kind==="big"?big(f):S.kind==="sig"?!!f.signal:S.kind==="sure"?!!(f.sure&&f.sure.p>=.7):f.far&&!f.intl&&!f.est);
+  const lgs=[...new Set(D.fixtures.map(f=>f.lg))].sort((a,b)=>{const x=D.fixtures.find(f=>f.lg===a),y=D.fixtures.find(f=>f.lg===b);return prio(y)-prio(x)||LG[a].localeCompare(LG[b],"fr")});
   const count=l=>D.fixtures.filter(f=>f.lg===l&&onDay(f)&&kindOk(f)).length;
-  chips($("f-day"),days.map(d=>[d,dayChip(d)]),S.day,v=>{S.day=v;renderMatches()});
+  chips($("f-day"),days.map(d=>[d,dayChip(d)]),multi?"":S.day,v=>{S.day=v;S.q="";$("f-q").value="";if(S.kind==="cup")S.kind="all";S.league="all";renderMatches()});
   $("f-day").querySelectorAll(".chip").forEach(b=>{const n=D.fixtures.filter(f=>f.date===b.dataset.v).length;b.insertAdjacentHTML("beforeend",`<small>${n}</small>`);if(!n)b.classList.add("empty")});
   chips($("f-league"),[["all","Tous les championnats"],...lgs.filter(l=>l===S.league||count(l)>0).map(l=>[l,LG[l]])],S.league,v=>{S.league=v;renderMatches()});
-  chips($("f-kind"),[["all","Tous"],["sure","Plus sûrs"],["big","Gros favoris"],["far","Prévisions"]],S.kind,v=>{S.kind=v;renderMatches()});
+  chips($("f-kind"),[["all","Tous"],["cup",T("Coupes","Cups")],["sure","Plus sûrs"],["big","Gros favoris"],["far","Prévisions"]],S.kind,v=>{S.kind=v;S.league="all";renderMatches()});
+  {const n=D.fixtures.filter(f=>f.cup&&new Date(f.ko).getTime()>nowT).length,b=$("f-kind").querySelector('[data-v="cup"]');if(b)b.insertAdjacentHTML("beforeend",`<small>${n}</small>`)}
   $("f-league").querySelectorAll(".chip").forEach(b=>{if(b.dataset.v!=="all")b.insertAdjacentHTML("afterbegin",flagOf(LG[b.dataset.v]));const v=b.dataset.v,n=v==="all"?D.fixtures.filter(f=>onDay(f)&&kindOk(f)).length:count(v);b.insertAdjacentHTML("beforeend",`<small>${n}</small>`)});
   const L=D.fixtures.filter(f=>onDay(f)&&kindOk(f)&&(S.league==="all"||f.lg===S.league));
   const order=[...lgs],G=new Map();L.sort((a,b)=>order.indexOf(a.lg)-order.indexOf(b.lg)||a.ko.localeCompare(b.ko)).forEach(f=>{if(!G.has(f.lg))G.set(f.lg,[]);G.get(f.lg).push(f)});
-  let h="";
+  let h=multi?`<p class="note" style="margin:8px">${S.q?T("Recherche sur tous les jours à venir.","Searching all upcoming days."):T("Toutes les coupes des 45 prochains jours. Choisissez un jour pour revenir au programme.","All cups in the next 45 days. Pick a day to go back to the schedule.")}</p>`:"";
   if(S.kind==="sure"){G.clear();if(L.length)G.set("__sure",[...L].sort((a,b)=>b.sure.p-a.sure.p))}
   h+=S.kind==="sure"&&L.length?'<p class="note" style="margin:8px">Les paris les plus probables du jour, tous types confondus. Une forte probabilité va avec une cote faible : ce n\'est pas forcément un bon pari.</p>':"";
   let gi=0;
   for(const[lg,ms]of G){if(gi&&gi%3===0&&typeof adSlot==="function")h+=adSlot("feed");gi++;h+=`<div class="group"><span>${lg==="__sure"?"Les plus sûrs":flagOf(LG[lg])+esc(LG[lg])}</span><small>${ms.length}</small></div>`;
     for(const f of ms){const open=S.open.has(f.key),ev=window.LIVE&&window.LIVE.get(f.key),on=ev&&ev.state!=="pre";
       const lp=ev&&ev.state==="in"&&typeof liveProbs==="function"?liveProbs(ev):null,pm=lp||f.market,m=Math.max(...pm),i=pm.indexOf(m);
-      const tm=on?clockLabel(ev):f.far&&!f.intl&&!f.est?"Prév.":new Date(f.ko).toLocaleTimeString(LOC,{hour:"2-digit",minute:"2-digit"});
+      const tm=on?clockLabel(ev):f.tbc?T("À fixer","TBC"):f.far&&!f.intl&&!f.est?"Prév.":new Date(f.ko).toLocaleTimeString(LOC,{hour:"2-digit",minute:"2-digit"});
       const su=f.sure;
       h+=`<article class="match${on?" live":""}"><button class="mhead" type="button" data-open="${f.key}" aria-expanded="${open}">
-        <span class="time${ev&&ev.state==="in"?" now":""}">${esc(tm)}</span>
+        <span class="time${ev&&ev.state==="in"?" now":""}">${multi&&!on?`<small class="dt">${esc(new Date(f.ko).toLocaleDateString(LOC,{day:"numeric",month:"short"}))}</small>`:""}${esc(tm)}</span>
         <span class="teams"><span>${tlogo(f.home)}${esc(f.home)}</span><span>${tlogo(f.away)}${esc(f.away)}</span><span class="bar" aria-hidden="true">${[["s1",0],["sx",1],["s2",2]].map(([c,k])=>`<i class="${c}" style="width:${pm[k]*100}%"></i>`).join("")}</span></span>
         ${on?`<span class="scoreb"><b>${ev.hg}</b><b>${ev.ag}</b></span>`:f.odds?`<span class="odds">${f.odds.map((o,k)=>{const t=oddsTrend(f),m=t&&Math.abs(t[k])>=.03?(t[k]<0?'<i class="mv down" aria-label="en baisse">▼</i>':'<i class="mv up" aria-label="en hausse">▲</i>'):"";return `<span class="${k===i?"best":""}">${nf(o)}${m}</span>`}).join("")}</span>`:""}
         <span class="pred"><b>${esc([f.home,"Nul",f.away][i])}</b><small>${pct(m)}${lp?" en direct":ev&&ev.state==="post"?" avant match":f.odds?` · ${nf(f.odds[i])}`:""}</small><span class="tags">${big(f)?'<span class="tag">Favori</span>':""}</span></span>
@@ -118,6 +123,7 @@ $("m-list").addEventListener("click",e=>{
   if(a){toggleLeg(a.dataset.add,+a.dataset.i);renderMatches();return}
   const m=e.target.closest("[data-mk]");if(m)addMarket(m.dataset.mk,m.dataset.l,+m.dataset.p)
 });
+$("f-q").addEventListener("input",e=>{S.q=e.target.value.trim().length>1?e.target.value.trim():"";S.league="all";renderMatches()});
 $("m-list").addEventListener("input",e=>{const m=e.target.dataset.mine;if(!m)return;const i=+e.target.dataset.i,f=byKey[m];S.mine[m+i]=e.target.value;
   const leg=(S.ticket||[]).find(l=>l.key===m&&l.i===i);if(leg&&parseFloat(e.target.value)>1){leg.o=parseFloat(e.target.value);saveTicket()}
   $("v-"+m).innerHTML=[0,1,2].map(j=>verdict(f,j)).filter(Boolean).join("<br>")});
@@ -161,7 +167,7 @@ $("g-tmode").addEventListener("change",genSync);$("g-pool").addEventListener("ch
 function genCands(period,types,scope,pool,legMin=0){
   const t0=new Date();t0.setHours(0,0,0,0);const now=Date.now(),cands=[];
   for(const f of D.fixtures){const ko=new Date(f.ko).getTime();if(ko<now+6e5||(ko-t0)/864e5>=period+1)continue;
-    if(scope==="top"&&!f.top)continue;if(scope==="clubs"&&f.intl)continue;if(genUsed.has(f.key)||!f.lam)continue;
+    if(scope==="top"&&!f.top)continue;if(scope==="clubs"&&f.intl)continue;if(scope==="cups"&&!f.cup)continue;if(genUsed.has(f.key)||!f.lam)continue;
     const rows=[];
     if(pool==="big"){if(big(f)){const i=f.market.indexOf(Math.max(...f.market));if(f.market[i]>=legMin)rows.push({f,label:"Résultat : "+[f.home,"Nul",f.away][i],p:f.market[i],o:f.odds[i],est:false})}}
     else if(pool==="sure"){const u=f.sure;if(u&&u.p>=legMin&&(!types.length||types.includes(SURE_GROUP[u.code]))){const o=u.odds||Math.max(1.01,(1/u.p)*.93);if(o>=1.04)rows.push({f,label:"Plus sûr : "+u.label,p:u.p,o,est:!u.odds})}}
@@ -247,7 +253,7 @@ function renderProof(){
    `Les paris les plus sûrs sont corrigés par type de pari quand nos résultats réels montrent un écart sur au moins 50 matchs${D.code_calib&&Object.keys(D.code_calib).length?` (${Object.entries(D.code_calib).filter(([c,v])=>Math.abs(v.factor-1)>.01).map(([c,v])=>`${c} : ${pct(v.observed,1)} réussis pour ${pct(v.announced,1)} annoncés`).join(", ")})`:""}.`,
    "Les tests historiques ci-dessus portent sur les cinq grands championnats européens. Les autres championnats affichés n'ont pas été testés.",
    "Sélections nationales (Ligue des nations, qualifications CAN, amicaux) : probabilités tirées d'un classement Elo calculé sur l'historique international de martj42, sans cote. Ces matchs ne comptent pas dans nos résultats.",
-   "Les coupes d'Europe et les championnats africains de clubs n'ont pas de pronostic : aucune source gratuite ne fournit à la fois leurs cotes et leur historique. Leurs scores sont visibles dans le Direct.",
+   tr2("Coupes sans cote : la force de chaque club est estimée sur ses résultats des 24 derniers mois, puis remplacée par les cotes dès leur parution. Les pronostics portent sur 90 minutes.","Cups without odds: each club's strength is estimated from its results over the last 24 months, then replaced by odds once published. Predictions cover 90 minutes."),
    "Le deuxième avis vient de notre modèle Dixon-Coles domicile/extérieur, réajusté à chaque mise à jour. Ses signaux suivent une règle fixe : écart de 5 à 20 %, au moins 10 matchs joués par équipe.",
    `Le test de Dixon-Coles a réajusté le modèle chaque semaine, ${D.dc.fits} fois, sur les seuls matchs déjà joués, et garde le meilleur pari par match. Il date du 6 novembre 2026 et n'est pas refait à chaque mise à jour.`,
    `Le poids de Dixon-Coles est choisi sur les saisons ${D.first_label} et ${D.mid_label}, avant le test sur ${D.test_label}. La saison ${D.first_label} sert surtout de préparation.`,
@@ -295,7 +301,7 @@ function renderResults(){
   const fig=(r,l)=>r.n?`<div class="fig"><b class="${r.roi>=0?"pos":"neg"}">${sgn(r.roi)}</b><span>${l} : ${r.wins} gagnés sur ${r.n}, ${pct(r.hit)}, cote moyenne ${nf(r.avg_odds)}</span></div>`:"";
   $("r-figs").innerHTML=Sv.pick.n?fig(Sv.pick,"Pronostics")+(Sv.sure&&Sv.sure.n?`<div class="fig"><b>${pct(Sv.sure.hit)}</b><span>Paris les plus sûrs réussis : ${Sv.sure.wins} sur ${Sv.sure.n}, pour ${pct(Sv.sure.expected)} annoncés</span></div>`:"")+fig(Sv.big,"Gros favoris"):`<div class="fig"><b>${wait.length}</b><span>Pronostics en attente de résultat. Les résultats arrivent dans les jours suivant le match.</span></div>`;
   const row=x=>{const r=x.result,sig=x.signal;return `<div class="result"><div><b>${tlogo(x.home)}${esc(x.home)} – ${tlogo(x.away)}${esc(x.away)}</b><small>${esc(new Date(x.ko).toLocaleDateString(LOC,{day:"numeric",month:"short"}))} · ${esc(x.league)} · Pronostic ${esc(x.pick.label)}, ${pct(x.pick.p)}, cote ${nf(x.pick.odds)}${x.sure?` · Sûr : ${esc(x.sure.label)} ${pct(x.sure.p)}${r&&r.sure!=null?(r.sure?" ✓":" ✗"):""}`:""}</small></div>
-   <div class="tick ${r?(r.pick?"pos":"neg"):""}">${r?`${r.hg} – ${r.ag} · ${r.pick?"Gagné":"Perdu"}`:x.void?"Annulé":new Date(x.ko)>new Date()?"À venir":"En attente"}</div></div>`};
+   <div class="tick ${r?(r.pick?"pos":"neg"):""}">${r?`${r.hg} – ${r.ag}${r.et?T(" à 90 min"," at 90 min"):""} · ${r.pick?"Gagné":"Perdu"}`:x.void?"Annulé":new Date(x.ko)>new Date()?"À venir":"En attente"}</div></div>`};
   const past=[...done,...wait].filter(x=>new Date(x.ko)<=new Date()).sort((a,b)=>b.ko.localeCompare(a.ko)),soon=wait.filter(x=>new Date(x.ko)>new Date()).length;
   $("r-list").innerHTML=reg.length?`<h2>Historique</h2>${soon?`<p class="lead">${soon} pronostics enregistrés pour des matchs à venir.</p>`:""}`+past.slice(0,200).map(row).join(""):'<p class="lead">Aucun pronostic enregistré pour le moment.</p>';
 }

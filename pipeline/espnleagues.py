@@ -4,7 +4,7 @@ import glob, json, os, re, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 import numpy as np
-import espn, paris, cups
+import clubs, cups, espn, paris
 
 COUNTRY = {"arg": "Argentine", "aus": "Australie", "aut": "Autriche", "bel": "Belgique", "bol": "Bolivie", "bra": "Brésil", "chi": "Chili", "chn": "Chine",
            "col": "Colombie", "crc": "Costa Rica", "cyp": "Chypre", "cze": "Tchéquie", "den": "Danemark", "ecu": "Équateur", "eng": "Angleterre", "esp": "Espagne",
@@ -18,8 +18,28 @@ CONTINENTAL = {"caf.champions", "caf.confed", "conmebol.libertadores", "conmebol
                "afc.champions", "afc.cup"}
 EXTRA = ["cze.1", "isr.1", "cyp.1", "nga.1", "gha.1", "ken.1", "zam.1", "uga.1", "rsa.2", "sui.1", "sui.2", "aut.2", "tur.2", "rou.1", "irl.1", "wal.1",
          "nir.1", "ksa.1", "den.1", "pol.1"]
-SKIP = re.compile(r"(^|\.)w\.|\.w$|wchampions|nwsl|femenil|femenina|womens|_w_|u1\d|u2\d|ncaa|olymp|friendly|shebelieves|pinatar|arnold|emirates|gamper|\.reina|_qual|nonfifa")
-DAYS = 10
+SKIP = re.compile(r"(^|\.)w\.|\.w$|wchampions|nwsl|femenil|femenina|womens|_w_|u1\d|u2\d|ncaa|olymp|friendly|shebelieves|pinatar|arnold|emirates|gamper|reina|relegation|ply\.rel|_qual|nonfifa")
+DAYS, CUP_DAYS = 14, 45  # horizon des championnats, et des coupes dont les tours sont espaces
+# competition -> nom affiche ; priorite 3 : grandes coupes, montrees en premier
+NAMES = {"eng.fa": "FA Cup", "eng.league_cup": "Coupe de la Ligue", "eng.trophy": "EFL Trophy", "esp.copa_del_rey": "Copa del Rey", "esp.super_cup": "Supercoupe d'Espagne",
+         "fra.coupe_de_france": "Coupe de France", "fra.super_cup": "Trophée des champions", "ger.dfb_pokal": "Coupe d'Allemagne", "ger.super_cup": "Supercoupe d'Allemagne",
+         "ita.coppa_italia": "Coupe d'Italie", "ita.super_cup": "Supercoupe d'Italie", "por.taca.portugal": "Coupe du Portugal", "ned.cup": "Coupe des Pays-Bas",
+         "sco.tennents": "Coupe d'Écosse", "sco.cis": "Coupe de la Ligue écossaise", "sco.challenge": "Challenge Cup", "ksa.kings.cup": "Coupe du Roi",
+         "caf.champions": "Ligue des champions CAF", "caf.confed": "Coupe de la Confédération CAF", "afc.champions": "Ligue des champions AFC", "afc.cup": "Ligue des champions AFC 2",
+         "conmebol.libertadores": "Copa Libertadores", "conmebol.sudamericana": "Copa Sudamericana", "conmebol.recopa": "Recopa Sudamericana",
+         "concacaf.champions": "Coupe des champions CONCACAF", "arg.copa": "Coupe d'Argentine", "bra.copa_do_brazil": "Coupe du Brésil", "bra.supercopa_do_brazil": "Supercoupe du Brésil"}
+MAJOR = {"eng.fa", "eng.league_cup", "esp.copa_del_rey", "esp.super_cup", "fra.coupe_de_france", "fra.super_cup", "ger.dfb_pokal", "ger.super_cup",
+         "ita.coppa_italia", "ita.super_cup", "caf.champions", "caf.confed"}
+TBD = re.compile(r"\b(winner|loser|tbd|tbc)\b", re.I)
+
+
+def is_cup(s):
+    return not clubs.is_league(s) and not s.startswith("bra.camp.")
+
+
+def ahead(now, days=CUP_DAYS):
+    """Mois a lire pour couvrir les prochains jours."""
+    return sorted({(now + timedelta(days=k)).strftime("%Y%m") for k in range(-1, days + 1)})
 
 
 def catalogue():
@@ -41,12 +61,12 @@ def catalogue():
 def collect(tmp, now):
     """Telecharge les matchs des prochains jours et les classements, en parallele."""
     slugs = catalogue()
-    jobs = [(s, (now + timedelta(days=k)).strftime("%Y%m%d")) for s in slugs for k in range(DAYS)]
+    jobs = [(s, d) for s in slugs for d in ahead(now)]
 
     def day(job):
         s, d = job
         try:
-            j = espn.scoreboard(s, d)
+            j = espn.month(s, d)
             if j.get("events"):
                 with open(os.path.join(tmp, f"ESP_{s}_{d}.json"), "w", encoding="utf-8") as f:
                     json.dump(j, f)
@@ -67,8 +87,9 @@ def collect(tmp, now):
             pass
 
     with ThreadPoolExecutor(8) as ex:
-        list(ex.map(standings, active))
+        list(ex.map(standings, active | set(cups.SLUGS)))
     print("championnats ESPN", len(slugs), "avec matchs", len(active))
+    return slugs
 
 
 def table(tmp, s):
@@ -91,12 +112,12 @@ def table(tmp, s):
 
 def info(raw, s):
     lg = (raw.get("leagues") or [{}])[0]
-    return COUNTRY.get(s.split(".")[0], ""), lg.get("name") or s
+    return COUNTRY.get(s.split(".")[0], ""), NAMES.get(s) or lg.get("name") or s
 
 
-def fixtures(tmp, today, existing, fd_slugs):
+def fixtures(tmp, today, existing, fd_slugs, force=None):
     """existing : matchs deja fournis par football-data ; fd_slugs : slug ESPN -> code football-data."""
-    out, seen, tabs = [], set(), {}
+    out, seen, tabs, lost = [], set(), {}, {}
     for path in sorted(glob.glob(os.path.join(tmp, "ESP_*.json"))):
         s = os.path.basename(path)[4:].rsplit("_", 1)[0]
         with open(path, encoding="utf-8") as f:
@@ -111,9 +132,12 @@ def fixtures(tmp, today, existing, fd_slugs):
                 continue
             seen.add(e["id"])
             ko = datetime.fromisoformat(e["date"].replace("Z", "+00:00"))
-            if ko.date() < today:
+            cup = is_cup(s)
+            if not today <= ko.date() <= today + timedelta(days=CUP_DAYS if cup else DAYS):
                 continue
             home, away = t["home"]["team"]["displayName"], t["away"]["team"]["displayName"]
+            if TBD.search(home) or TBD.search(away):
+                continue
             code = fd_slugs.get(s)
             if code and any(x["lg"] == code and espn.same_match(x["home"], x["away"], home, away)[0] for x in existing):
                 continue
@@ -133,7 +157,7 @@ def fixtures(tmp, today, existing, fd_slugs):
                 return d
             ml = od.get("moneyline") or {}
             o = [cups.pick(ml.get("home")), cups.pick(ml.get("draw")) or cups.dec((od.get("drawOdds") or {}).get("moneyLine")), cups.pick(ml.get("away"))]
-            base = dict(lg=lg, league=nom if not code else None, country=pays, top=False, espn=e["id"], ko=ko.isoformat(), date=ko.strftime("%d/%m/%Y"),
+            base = dict(lg=lg, league=nom if not code else None, country=pays, top=False, cup=cup, pri=3 if s in MAJOR else 0, tbc=c.get("timeValid") is False, espn=e["id"], ko=ko.isoformat(), date=ko.strftime("%d/%m/%Y"),
                         time=ko.strftime("%H:%M"), home=home, away=away, cc=None, signal=None, thin=False, stats=dict(h=st("home", home), a=st("away", away)), logos=[t["home"]["team"].get("logo"), t["away"]["team"].get("logo")])
             if all(x and x > 1 for x in o):
                 inv = [1 / x for x in o]
@@ -147,14 +171,20 @@ def fixtures(tmp, today, existing, fd_slugs):
                 base.update(far=False, odds=o, max=o, open=cups.opening(ml), market=pm, model=pm, ao25=ov if is25 else None, au25=un if is25 else None,
                             ou=[float(line), ov, un] if pover is not None else None, sure=paris.sure(lh, la, cups.RHO, home, away, odds=o, ou=(ov, un) if is25 else None))
             else:
-                T = {k: v for k, v in tabs[s].items() if v[2] >= 3}
-                if home not in T or away not in T:
-                    continue
-                g = np.mean([v[0] for v in T.values()]) or 1.3
-                sh = lambda v, n: (v * n + g * 5) / (n + 5)  # retrait vers la moyenne quand peu de matchs
-                ah, dh = sh(T[home][0], T[home][2]) / g, sh(T[home][1], T[home][2]) / g
-                aa, da = sh(T[away][0], T[away][2]) / g, sh(T[away][1], T[away][2]) / g
-                lh, la = g * 1.12 * ah * da, g * 0.88 * aa * dh
+                club = force and force.lam(t["home"]["id"], t["away"]["id"], bool(c.get("neutralSite")))
+                if club:
+                    lh, la = club
+                    base["club"] = True
+                else:
+                    T = {k: v for k, v in tabs[s].items() if v[2] >= 3}
+                    if home not in T or away not in T or cup:
+                        lost[nom] = lost.get(nom, 0) + 1
+                        continue
+                    g = np.mean([v[0] for v in T.values()]) or 1.3
+                    sh = lambda v, n: (v * n + g * 5) / (n + 5)  # retrait vers la moyenne quand peu de matchs
+                    ah, dh = sh(T[home][0], T[home][2]) / g, sh(T[home][1], T[home][2]) / g
+                    aa, da = sh(T[away][0], T[away][2]) / g, sh(T[away][1], T[away][2]) / g
+                    lh, la = g * 1.12 * ah * da, g * 0.88 * aa * dh
                 M = paris.matrix(lh, la, cups.RHO)
                 pm = [float(np.tril(M, -1).sum()), float(np.trace(M)), float(np.triu(M, 1).sum())]
                 base.update(far=True, est=True, odds=None, max=None, market=pm, model=pm, ao25=None, au25=None, ou=None,
@@ -164,4 +194,5 @@ def fixtures(tmp, today, existing, fd_slugs):
             P = paris.probs(lh, la, cups.RHO, home, away)
             base.update(lam=[lh, la], rho=cups.RHO, xg=[lh, la], o25=P["O2.5"][1], btts=P["BTTS"][1], score=f"{i}-{j}")
             out.append(base)
+    print("sans estimation possible", lost)
     return out

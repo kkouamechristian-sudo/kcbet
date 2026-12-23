@@ -1,6 +1,6 @@
 """Coupes d'Europe : matchs et cotes DraftKings relayes par ESPN ; probabilites du marche, marge retiree, puis buts attendus."""
 import glob, json, os
-from datetime import datetime
+from datetime import datetime, timedelta
 import numpy as np
 from scipy.optimize import minimize
 import espn, paris
@@ -53,11 +53,25 @@ def fit(pm, line, pover, x0=(1.4, 1.1)):
     return [float(v) for v in np.exp(r.x)]
 
 
-def fixtures(data, today):
-    out, seen = [], set()
+def side(team, tab):
+    """Forme et place d'une equipe dans la phase de ligue."""
+    r, form = tab.get(team["team"]["displayName"]), (team.get("form") or "")[-5:]
+    if not r and not form:
+        return None
+    d = dict(form=form)
+    if r:
+        d.update(gp=int(r[2]), gf=round(r[0], 2), ga=round(r[1], 2), rank=int(r[3]) if r[3] else None, pts=int(r[4]) if r[4] is not None else None, n=r[5])
+    return d
+
+
+def fixtures(data, today, force=None, days=45):
+    import espnleagues
+    out, seen, tabs = [], set(), {}
     for path in sorted(glob.glob(os.path.join(data, "CUP_*.json"))):
         slug = os.path.basename(path)[4:].rsplit("_", 1)[0]
         lg, nom = SLUGS[slug]
+        if slug not in tabs:
+            tabs[slug] = espnleagues.table(data, slug)
         with open(path, encoding="utf-8") as f:
             raw = json.load(f)
         for e in raw.get("events", []):
@@ -66,35 +80,44 @@ def fixtures(data, today):
             c = e["competitions"][0]
             t = {x["homeAway"]: x for x in c["competitors"]}
             od = (c.get("odds") or [None])[0]
-            if "home" not in t or "away" not in t or not od:
+            if "home" not in t or "away" not in t:
                 continue
+            od = od or {}
             ml = od.get("moneyline") or {}
             o = [pick(ml.get("home")), pick(ml.get("draw")) or dec((od.get("drawOdds") or {}).get("moneyLine")), pick(ml.get("away"))]
-            if not all(x and x > 1 for x in o):
-                continue
             seen.add(e["id"])
             ko = datetime.fromisoformat(e["date"].replace("Z", "+00:00"))
-            if ko.date() < today:
+            if not today <= ko.date() <= today + timedelta(days=days):
                 continue
-            inv = [1 / x for x in o]
-            pm = [x / sum(inv) for x in inv]
+            priced = all(x and x > 1 for x in o)
+            if priced:
+                inv = [1 / x for x in o]
+                pm = [x / sum(inv) for x in inv]
             line = od.get("overUnder")
             tot = od.get("total") or {}
             ov, un = pick(tot.get("over")), pick(tot.get("under"))
             pover = (1 / ov) / (1 / ov + 1 / un) if ov and un and line else None
-            lh, la = fit(pm, float(line) if line else 2.5, pover)
+            if priced:
+                lh, la = fit(pm, float(line) if line else 2.5, pover)
+            else:
+                lam = force and force.lam(t["home"]["id"], t["away"]["id"], bool(c.get("neutralSite")))
+                if not lam:
+                    continue
+                lh, la = lam
+                M = paris.matrix(lh, la, RHO)
+                pm = [float(np.tril(M, -1).sum()), float(np.trace(M)), float(np.triu(M, 1).sum())]
+                o = ov = un = pover = None
             home, away = t["home"]["team"]["displayName"], t["away"]["team"]["displayName"]
             P = paris.probs(lh, la, RHO, home, away)
             M = paris.matrix(lh, la, RHO)
             i, j = np.unravel_index(M.argmax(), M.shape)
             is25 = line in (2.5, "2.5")
-            out.append(dict(lg=lg, league=nom, country="Europe", top=False, cup=True, far=False, espn=e["id"], ko=ko.isoformat(),
+            out.append(dict(lg=lg, league=nom, country="Europe", top=False, cup=True, uefa=True, pri=4, far=not priced, est=not priced, club=not priced, tbc=c.get("timeValid") is False, espn=e["id"], ko=ko.isoformat(),
                             date=ko.strftime("%d/%m/%Y"), time=ko.strftime("%H:%M"), home=home, away=away, odds=o, max=o,
-                            market=pm, model=pm, lam=[lh, la], rho=RHO, open=opening(ml), cc=None, xg=[lh, la], o25=P["O2.5"][1], btts=P["BTTS"][1],
+                            market=pm, model=pm, lam=[lh, la], rho=RHO, open=opening(ml) if priced else None, cc=None, xg=[lh, la], o25=P["O2.5"][1], btts=P["BTTS"][1],
                             score=f"{i}-{j}", signal=None, thin=False, ao25=ov if is25 else None, au25=un if is25 else None,
                             ou=[float(line), ov, un] if pover is not None else None,
                             sure=paris.sure(lh, la, RHO, home, away, odds=o, ou=(ov, un) if is25 else None),
                             logos=[t["home"]["team"].get("logo"), t["away"]["team"].get("logo")],
-                            stats=dict(h={"form": (t["home"].get("form") or "")[-5:]} if t["home"].get("form") else None,
-                                       a={"form": (t["away"].get("form") or "")[-5:]} if t["away"].get("form") else None)))
+                            stats=dict(h=side(t["home"], tabs[slug]), a=side(t["away"], tabs[slug]))))
     return out

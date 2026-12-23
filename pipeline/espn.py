@@ -11,6 +11,11 @@ def scoreboard(slug, day):
         return json.load(r)
 
 
+def month(slug, ym):
+    """Tous les matchs d'un mois (AAAAMM) en une seule lecture."""
+    return scoreboard(slug, f"{ym}&limit=900")
+
+
 def norm(s):
     s = unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode().lower()
     s = re.sub(r"[^a-z0-9 ]", " ", s)
@@ -37,6 +42,39 @@ def same_match(h1, a1, h2, a2):
     return (max(s, t) >= .7 or min(s, t) >= .5), s + t
 
 
+def score90(e):
+    """Score apres 90 minutes, ou None s'il ne peut pas etre etabli. Un but de la prolongation ne compte pas."""
+    st = e.get("status", {}).get("type", {})
+    if not st.get("completed"):
+        return None
+    name = st.get("name", "")
+    c = e["competitions"][0]
+    t = {x["homeAway"]: x for x in c["competitors"]}
+    if "home" not in t or "away" not in t:
+        return None
+    try:
+        s = [int(t["home"]["score"]), int(t["away"]["score"])]
+    except (KeyError, TypeError, ValueError):
+        return None
+    if "FULL_TIME" in name:
+        return s
+    if "AET" not in name and "PEN" not in name:
+        return None
+    ids = [t["home"]["id"], t["away"]["id"]]
+    allg, reg = [0, 0], [0, 0]
+    for d in c.get("details", []):
+        if not d.get("scoringPlay") or d.get("shootout") or (d.get("team") or {}).get("id") not in ids:
+            continue
+        try:
+            m = int(d["clock"]["displayValue"].split("'")[0])
+        except (KeyError, ValueError):
+            return None
+        i = ids.index(d["team"]["id"])
+        allg[i] += 1
+        reg[i] += m <= 90
+    return reg if allg == s else None
+
+
 def events(d):
     """Matchs d'un tableau ESPN au format commun."""
     out = []
@@ -49,7 +87,7 @@ def events(d):
         out.append(dict(id=e["id"], date=e["date"], home=t["home"]["team"]["displayName"], away=t["away"]["team"]["displayName"],
                         hg=int(t["home"].get("score") or 0), ag=int(t["away"].get("score") or 0),
                         hlogo=t["home"]["team"].get("logo"), alogo=t["away"]["team"].get("logo"),
-                        state=st.get("state"), done=bool(st.get("completed")), name=st.get("name", "")))
+                        state=st.get("state"), done=bool(st.get("completed")), s90=score90(e), name=st.get("name", "")))
     return out
 
 

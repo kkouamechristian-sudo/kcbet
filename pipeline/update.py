@@ -1,7 +1,7 @@
 """Mise a jour de kcbet : telecharge les donnees, calcule, tient le registre public, ecrit site/data/app.json.
 Le registre fige chaque pronostic avant le coup d'envoi ; il n'est jamais modifie ensuite, sauf pour ajouter le resultat.
-Derniere ligne : STATUS=UNCHANGED ou STATUS=UPDATED. Toute erreur s'arrete sans ecraser les donnees en ligne.
-Usage : python pipeline/update.py [--force]
+Derniere ligne : STATUS=UPDATED. Toute erreur s'arrete sans ecraser les donnees en ligne.
+Usage : python pipeline/update.py
 """
 import email.utils, glob, json, os, re, shutil, subprocess, sys, tempfile, urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import leagues as L
-import cups, espn, espnleagues, intl, paris
+import clubs, cups, espn, espnleagues, intl, paris
 NY = ZoneInfo("America/New_York")
 INTL_CSV = "https://raw.githubusercontent.com/martj42/international_results/master/results.csv"
 
@@ -102,7 +102,7 @@ def register(reg, fixtures, now):
         f["id"] = mid(f)
         if not f.get("espn"):
             f["ko"] = ko.isoformat()
-        if f["far"] or f["id"] in known or ko <= now:
+        if f["far"] or f["id"] in known or ko <= now or ko - now > timedelta(days=15):  # trop tot : cote encore fragile
             continue
         if any(r["lg"] == f["lg"] and r["date"] == f["date"] and espn.same_match(r["home"], r["away"], f["home"], f["away"])[0] for r in reg):
             continue  # meme match deja enregistre sous un autre nom d'equipe
@@ -204,9 +204,11 @@ def settle_espn(reg, now):
     """Scores finaux ESPN pour les matchs termines que la source principale n'a pas encore publies."""
     cache, n = {}, 0
     for x in reg:
-        if x["result"] or x["void"] or (x["lg"] not in L.ESPN and not x["lg"].startswith("E_")):
+        if x["result"] or (x["lg"] not in L.ESPN and not x["lg"].startswith("E_")):
             continue
         ko = datetime.fromisoformat(x["ko"])
+        if x["void"] and now - ko > timedelta(days=45):
+            continue  # un match annule a tort est repris si son score a 90 minutes existe
         if now - ko < timedelta(hours=2, minutes=30):
             continue
         slug, best, bs = L.ESPN.get(x["lg"]) or x["lg"][2:], None, 0
@@ -219,10 +221,13 @@ def settle_espn(reg, now):
             for e in cache[(slug, day)]:
                 ok, sc = espn.same_match(x["home"], x["away"], e["home"], e["away"])
                 close = abs((datetime.fromisoformat(e["date"].replace("Z", "+00:00")) - ko).total_seconds()) < 12 * 3600
-                if ok and close and e["done"] and "FULL_TIME" in e["name"] and sc > bs:
+                if ok and close and e["s90"] and sc > bs:
                     best, bs = e, sc
         if best:
-            apply(x, best["hg"], best["ag"], "espn")
+            apply(x, *best["s90"], "espn")
+            x["void"] = False
+            if best["s90"] != [best["hg"], best["ag"]] or "FULL_TIME" not in best["name"]:
+                x["result"]["et"] = True  # prolongation ou tirs au but : seul le score a 90 minutes compte
             n += 1
         elif now - ko > timedelta(days=14):
             x["void"] = True  # match reporte ou annule : exclu des comptes, reste visible
@@ -262,10 +267,7 @@ def main():
             raise
         start -= 1  # debut de saison : nouveaux fichiers pas encore publies
         marks = marks_for(start)
-    if load_json(STATE, {}).get("marks") == marks and "--force" not in sys.argv:
-        print("Aucune nouvelle donnee.")
-        print("STATUS=UNCHANGED")
-        return
+    # Toujours recalculer : coupes, cotes et scores viennent d'ESPN et changent meme sans nouveau fichier football-data.
     tmp = tempfile.mkdtemp(prefix="kcbet_")
     try:
         seasons = [code(start - 2), code(start - 1), code(start)]
@@ -293,16 +295,17 @@ def main():
             with urllib.request.urlopen(urllib.request.Request(INTL_CSV, headers=UA), timeout=60) as r, open(os.path.join(tmp, "intl_results.csv"), "wb") as f:
                 f.write(r.read())
             for slug in list(intl.COMPS) + list(cups.SLUGS):
-                for k in range(22 if slug in intl.COMPS else 15):
-                    day = (now + timedelta(days=k)).strftime("%Y%m%d")
+                for day in espnleagues.ahead(now):
                     try:
                         with open(os.path.join(tmp, f"{'INTL' if slug in intl.COMPS else 'CUP'}_{slug}_{day}.json"), "w", encoding="utf-8") as f:
-                            json.dump(espn.scoreboard(slug, day), f)
+                            json.dump(espn.month(slug, day), f)
                     except Exception:
                         pass
         except (urllib.error.URLError, OSError) as e:
             print("selections indisponibles", e)
-        espnleagues.collect(tmp, now)
+        slugs = espnleagues.collect(tmp, now)
+        if slugs:
+            clubs.update(slugs + list(cups.SLUGS), now)
         iso = email.utils.parsedate_to_datetime(fetched).isoformat() if fetched else now.isoformat()
         out = os.path.join(tmp, "model.json")
         subprocess.run([sys.executable, os.path.join(HERE, "model.py"), tmp, out, iso, ",".join(seasons)],

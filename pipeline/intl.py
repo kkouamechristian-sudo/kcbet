@@ -101,7 +101,7 @@ def fixtures(data, today):
                 print("selection inconnue", e["home"], e["away"])
                 continue
             ko = datetime.fromisoformat(e["date"].replace("Z", "+00:00"))
-            if ko.date() < today:
+            if not 0 <= (ko.date() - today).days <= 45:
                 continue
             d = R[h] - R[a] + (0 if slug == "fifa.friendly" else 100)
             lh, la = lams(par, d)

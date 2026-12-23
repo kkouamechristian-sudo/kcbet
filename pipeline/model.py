@@ -457,7 +457,7 @@ def main():
     lab = lambda z: f"20{z[:2]}-{z[2:]}"
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dc_test.json"), encoding="utf-8") as f:
         dc = json.load(f)
-    out = dict(dc=dc, intl_test=itest, club_test=CLUB_TEST, code_calib=paris.ADJ, fetched=FETCHED, test_label=lab(SEASONS[-1]), first_label=lab(SEASONS[0]), mid_label=lab(SEASONS[1]), first_eval=f"20{SEASONS[1][:2]}", weight=b, metrics=res, table=table, calib=calib, fixtures=fx, last_result=now.strftime("%Y-%m-%d"),
+    out = dict(autres=espnleagues.LOST, dc=dc, intl_test=itest, club_test=CLUB_TEST, code_calib=paris.ADJ, fetched=FETCHED, test_label=lab(SEASONS[-1]), first_label=lab(SEASONS[0]), mid_label=lab(SEASONS[1]), first_eval=f"20{SEASONS[1][:2]}", weight=b, metrics=res, table=table, calib=calib, fixtures=fx, last_result=now.strftime("%Y-%m-%d"),
                n_matches=len(ms), n_pred=len(preds), n_xg=sum(m["hx"] is not None for m in ms),
                params=dict(half_life=HALF_LIFE, xg_w=XG_W, prior_k=PRIOR_K, rho=RHO))
     with open(OUT, "w", encoding="utf-8") as f:

@@ -87,7 +87,7 @@ def events(d):
         out.append(dict(id=e["id"], date=e["date"], home=t["home"]["team"]["displayName"], away=t["away"]["team"]["displayName"],
                         hg=int(t["home"].get("score") or 0), ag=int(t["away"].get("score") or 0),
                         hlogo=t["home"]["team"].get("logo"), alogo=t["away"]["team"].get("logo"),
-                        state=st.get("state"), done=bool(st.get("completed")), s90=score90(e), name=st.get("name", "")))
+                        state=st.get("state"), neutral=bool(c.get("neutralSite")), done=bool(st.get("completed")), s90=score90(e), name=st.get("name", "")))
     return out
 
 

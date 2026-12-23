@@ -272,3 +272,4 @@ td.down,.mv.down{color:var(--good)}td.up,.mv.up{color:var(--bad)}
 .search{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:inherit}
 .search:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .time .dt{display:block;font:500 11px var(--body);opacity:.75;white-space:nowrap}
+.mplain{cursor:default}

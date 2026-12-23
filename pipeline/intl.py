@@ -6,9 +6,12 @@ from scipy.optimize import minimize
 from scipy.stats import poisson
 import espn, paris
 
-COMPS = {"uefa.nations": ("INT_UNL", "Ligue des nations UEFA"), "caf.nations_qual": ("INT_CANQ", "Qualifications CAN"),
+COMPS = {"afc.asian.cup": ("INT_ASIE", "Coupe d'Asie des nations"), "caf.nations": ("INT_CAN", "Coupe d'Afrique des nations"), "fifa.world": ("INT_CDM", "Coupe du monde"),
+         "conmebol.america": ("INT_COPA", "Copa América"), "uefa.euro": ("INT_EURO", "Euro"), "concacaf.gold": ("INT_GOLD", "Gold Cup"),
+         "uefa.nations": ("INT_UNL", "Ligue des nations UEFA"), "caf.nations_qual": ("INT_CANQ", "Qualifications CAN"),
          "concacaf.nations.league": ("INT_CNL", "Ligue des nations CONCACAF"), "fifa.friendly": ("INT_AMI", "Matchs amicaux"),
          "fifa.worldq.caf": ("INT_WCQ_CAF", "Qualifications Coupe du monde, Afrique"), "fifa.worldq.uefa": ("INT_WCQ_UEFA", "Qualifications Coupe du monde, Europe")}
+FINALS = ("INT_ASIE", "INT_CAN", "INT_CDM", "INT_COPA", "INT_EURO")
 ALIAS = {"Bosnia-Herzegovina": "Bosnia and Herzegovina", "Congo DR": "DR Congo", "Czechia": "Czech Republic", "Türkiye": "Turkey", "Kyrgyz Republic": "Kyrgyzstan",
          "St. Kitts and Nevis": "Saint Kitts and Nevis", "St. Lucia": "Saint Lucia", "St. Martin": "Saint Martin", "St. Vincent and the Grenadines": "Saint Vincent and the Grenadines",
          "Chinese Taipei": "Taiwan", "Cape Verde Islands": "Cape Verde", "USA": "United States", "Korea Republic": "South Korea", "IR Iran": "Iran", "Côte d'Ivoire": "Ivory Coast"}
@@ -93,7 +96,7 @@ def fixtures(data, today):
         with open(p, encoding="utf-8") as f:
             evs = espn.events(json.load(f))
         for e in evs:
-            if e["state"] != "pre" or e["id"] in seen:
+            if (e["state"] != "pre" and e["date"][:10] != today.isoformat()) or e["id"] in seen:
                 continue
             seen.add(e["id"])
             h, a = ALIAS.get(e["home"], e["home"]), ALIAS.get(e["away"], e["away"])
@@ -103,13 +106,13 @@ def fixtures(data, today):
             ko = datetime.fromisoformat(e["date"].replace("Z", "+00:00"))
             if not 0 <= (ko.date() - today).days <= 45:
                 continue
-            d = R[h] - R[a] + (0 if slug == "fifa.friendly" else 100)
+            d = R[h] - R[a] + (0 if slug == "fifa.friendly" or e["neutral"] else 100)
             lh, la = lams(par, d)
             M = paris.matrix(lh, la)
             pk = [float(np.tril(M, -1).sum()), float(np.trace(M)), float(np.triu(M, 1).sum())]
             P = paris.probs(lh, la, 0, e["home"], e["away"])
             i, j = np.unravel_index(M.argmax(), M.shape)
-            out.append(dict(lg=lg, league=nom, country="Sélections", top=False, far=True, intl=True, espn=e["id"], ko=ko.isoformat(),
+            out.append(dict(lg=lg, league=nom, country="Sélections", top=False, far=True, intl=True, cup=lg in FINALS, pri=4 if lg in FINALS else 0, espn=e["id"], ko=ko.isoformat(),
                             date=ko.strftime("%d/%m/%Y"), time=ko.strftime("%H:%M"), home=e["home"], away=e["away"], odds=None, max=None,
                             market=pk, model=pk, lam=[lh, la], rho=0.0, cc=None, xg=[lh, la], o25=P["O2.5"][1], btts=P["BTTS"][1], score=f"{i}-{j}",
                             signal=None, thin=False, ao25=None, au25=None, sure=paris.sure(lh, la, 0, e["home"], e["away"]),

@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import leagues as L
-import clubs, cups, espn, espnleagues, intl, paris
+import apifootball, clubs, cups, espn, espnleagues, intl, paris
 NY = ZoneInfo("America/New_York")
 INTL_CSV = "https://raw.githubusercontent.com/martj42/international_results/master/results.csv"
 
@@ -306,7 +306,7 @@ def main():
             print("selections indisponibles", e)
         slugs = espnleagues.collect(tmp, now)
         if slugs:
-            clubs.update(slugs + list(cups.SLUGS), now)
+            clubs.update([s for s in slugs if s != "club.friendly"] + list(cups.SLUGS), now)
         iso = email.utils.parsedate_to_datetime(fetched).isoformat() if fetched else now.isoformat()
         out = os.path.join(tmp, "model.json")
         subprocess.run([sys.executable, os.path.join(HERE, "model.py"), tmp, out, iso, ",".join(seasons)],
@@ -315,9 +315,21 @@ def main():
             d = json.load(f)
         if d["n_pred"] < 2000 or d["metrics"]["test"]["n"] < 1:
             raise RuntimeError("donnees insuffisantes, mise a jour annulee")
+        # Un match deja commence garde le pronostic calcule avant le coup d'envoi, et reste affiche jusqu'a la fin de la journee.
+        key = lambda f: f.get("espn") or mid(f)
+        begun = {key(f): f for f in load_json(APP, {}).get("fixtures", []) if f.get("ko") and now.date().isoformat() <= f["ko"][:10] and datetime.fromisoformat(f["ko"]) <= now}
+        d["fixtures"] = [f for f in d["fixtures"] if key(f) not in begun] + list(begun.values())
+        d["fixtures"].sort(key=lambda f: (pdate(f["date"]), f["time"]))
         reg = load_json(REG, [])
         added = register(reg, d["fixtures"], now)
         settled = settle(reg, tmp, now) + settle_espn(reg, now)
+        raw, d["af"] = apifootball.read(now)
+        for x in d["autres"]:
+            if x["league"] is None:
+                x["country"], x["league"] = L.info(x["lg"])
+        d["autres"] += apifootball.extras(raw, d["fixtures"] + d["autres"], now.date())
+        d["autres"].sort(key=lambda x: x["ko"])
+        print("API-Football :", d["af"], len(raw), "lus ; matchs sans pronostic", len(d["autres"]))
         d["logos"] = logos(d["fixtures"], reg)
         odds_history(d["fixtures"], now)
         d["generated"] = now.isoformat()

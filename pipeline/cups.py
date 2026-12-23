@@ -75,7 +75,7 @@ def fixtures(data, today, force=None, days=45):
         with open(path, encoding="utf-8") as f:
             raw = json.load(f)
         for e in raw.get("events", []):
-            if e["id"] in seen or e.get("status", {}).get("type", {}).get("state") != "pre":
+            if e["id"] in seen or e.get("status", {}).get("type", {}).get("state") not in ("pre", "in", "post") or (e["status"]["type"]["state"] != "pre" and (e["date"][:10] != today.isoformat() or e["status"]["type"].get("name") in espnleagues.OFF)):
                 continue
             c = e["competitions"][0]
             t = {x["homeAway"]: x for x in c["competitors"]}
@@ -89,7 +89,7 @@ def fixtures(data, today, force=None, days=45):
             ko = datetime.fromisoformat(e["date"].replace("Z", "+00:00"))
             if not today <= ko.date() <= today + timedelta(days=days):
                 continue
-            priced = all(x and x > 1 for x in o)
+            priced = e["status"]["type"]["state"] == "pre" and all(x and x > 1 for x in o)
             if priced:
                 inv = [1 / x for x in o]
                 pm = [x / sum(inv) for x in inv]
@@ -102,6 +102,7 @@ def fixtures(data, today, force=None, days=45):
             else:
                 lam = force and force.lam(t["home"]["id"], t["away"]["id"], bool(c.get("neutralSite")))
                 if not lam:
+                    espnleagues.LOST.append(espnleagues.plain(dict(lg=lg, league=nom, country="Europe", cup=True, pri=4, espn=e["id"], ko=ko.isoformat(), date=ko.strftime("%d/%m/%Y"), home=t["home"]["team"]["displayName"], away=t["away"]["team"]["displayName"], logos=[t["home"]["team"].get("logo"), t["away"]["team"].get("logo")], tbc=c.get("timeValid") is False), e["status"]["type"]["state"], t))
                     continue
                 lh, la = lam
                 M = paris.matrix(lh, la, RHO)

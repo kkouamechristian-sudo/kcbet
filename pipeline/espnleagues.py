@@ -13,15 +13,16 @@ COUNTRY = {"arg": "Argentine", "aus": "Australie", "aut": "Autriche", "bel": "Be
            "nir": "Irlande du Nord", "nor": "Norvège", "par": "Paraguay", "per": "Pérou", "por": "Portugal", "rou": "Roumanie", "rsa": "Afrique du Sud",
            "rus": "Russie", "sco": "Écosse", "slv": "Salvador", "sui": "Suisse", "swe": "Suède", "tur": "Turquie", "uga": "Ouganda", "uru": "Uruguay",
            "usa": "États-Unis", "ven": "Venezuela", "wal": "Pays de Galles", "zam": "Zambie",
-           "caf": "Afrique", "conmebol": "Amérique du Sud", "concacaf": "Amérique du Nord", "afc": "Asie"}
+           "club": "Monde", "caf": "Afrique", "conmebol": "Amérique du Sud", "concacaf": "Amérique du Nord", "afc": "Asie"}
 CONTINENTAL = {"caf.champions", "caf.confed", "conmebol.libertadores", "conmebol.sudamericana", "conmebol.recopa", "concacaf.champions", "concacaf.champions_cup",
                "afc.champions", "afc.cup"}
-EXTRA = ["cze.1", "isr.1", "cyp.1", "nga.1", "gha.1", "ken.1", "zam.1", "uga.1", "rsa.2", "sui.1", "sui.2", "aut.2", "tur.2", "rou.1", "irl.1", "wal.1",
+EXTRA = ["club.friendly", "cze.1", "isr.1", "cyp.1", "nga.1", "gha.1", "ken.1", "zam.1", "uga.1", "rsa.2", "sui.1", "sui.2", "aut.2", "tur.2", "rou.1", "irl.1", "wal.1",
          "nir.1", "ksa.1", "den.1", "pol.1"]
-SKIP = re.compile(r"(^|\.)w\.|\.w$|wchampions|nwsl|femenil|femenina|womens|_w_|u1\d|u2\d|ncaa|olymp|friendly|shebelieves|pinatar|arnold|emirates|gamper|reina|relegation|ply\.rel|_qual|nonfifa")
+SKIP = re.compile(r"(^|\.)w\.|\.w$|wchampions|nwsl|femenil|femenina|womens|_w_|u1\d|u2\d|ncaa|olymp|fifa\.friendly|shebelieves|pinatar|arnold|emirates|gamper|reina|relegation|ply\.rel|_qual|nonfifa")
+OFF = ("STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_ABANDONED")
 DAYS, CUP_DAYS = 14, 45  # horizon des championnats, et des coupes dont les tours sont espaces
 # competition -> nom affiche ; priorite 3 : grandes coupes, montrees en premier
-NAMES = {"eng.fa": "FA Cup", "eng.league_cup": "Coupe de la Ligue", "eng.trophy": "EFL Trophy", "esp.copa_del_rey": "Copa del Rey", "esp.super_cup": "Supercoupe d'Espagne",
+NAMES = {"club.friendly": "Matchs amicaux de clubs", "eng.fa": "FA Cup", "eng.league_cup": "Coupe de la Ligue", "eng.trophy": "EFL Trophy", "esp.copa_del_rey": "Copa del Rey", "esp.super_cup": "Supercoupe d'Espagne",
          "fra.coupe_de_france": "Coupe de France", "fra.super_cup": "Trophée des champions", "ger.dfb_pokal": "Coupe d'Allemagne", "ger.super_cup": "Supercoupe d'Allemagne",
          "ita.coppa_italia": "Coupe d'Italie", "ita.super_cup": "Supercoupe d'Italie", "por.taca.portugal": "Coupe du Portugal", "ned.cup": "Coupe des Pays-Bas",
          "sco.tennents": "Coupe d'Écosse", "sco.cis": "Coupe de la Ligue écossaise", "sco.challenge": "Challenge Cup", "ksa.kings.cup": "Coupe du Roi",
@@ -30,11 +31,12 @@ NAMES = {"eng.fa": "FA Cup", "eng.league_cup": "Coupe de la Ligue", "eng.trophy"
          "concacaf.champions": "Coupe des champions CONCACAF", "arg.copa": "Coupe d'Argentine", "bra.copa_do_brazil": "Coupe du Brésil", "bra.supercopa_do_brazil": "Supercoupe du Brésil"}
 MAJOR = {"eng.fa", "eng.league_cup", "esp.copa_del_rey", "esp.super_cup", "fra.coupe_de_france", "fra.super_cup", "ger.dfb_pokal", "ger.super_cup",
          "ita.coppa_italia", "ita.super_cup", "caf.champions", "caf.confed"}
+LOST = []  # matchs sans estimation possible : affiches quand meme, sans pronostic
 TBD = re.compile(r"\b(winner|loser|tbd|tbc)\b", re.I)
 
 
 def is_cup(s):
-    return not clubs.is_league(s) and not s.startswith("bra.camp.")
+    return s != "club.friendly" and not clubs.is_league(s) and not s.startswith("bra.camp.")
 
 
 def ahead(now, days=CUP_DAYS):
@@ -61,7 +63,7 @@ def catalogue():
 def collect(tmp, now):
     """Telecharge les matchs des prochains jours et les classements, en parallele."""
     slugs = catalogue()
-    jobs = [(s, d) for s in slugs for d in ahead(now)]
+    jobs = [(s, d) for s in slugs for d in ([(now + timedelta(days=k)).strftime("%Y%m%d") for k in range(DAYS + 1)] if s == "club.friendly" else ahead(now))]
 
     def day(job):
         s, d = job
@@ -115,6 +117,12 @@ def info(raw, s):
     return COUNTRY.get(s.split(".")[0], ""), NAMES.get(s) or lg.get("name") or s
 
 
+def plain(b, state, t):
+    """Ligne d'un match sans pronostic."""
+    n = lambda x: int(x.get("score") or 0) if state != "pre" else None
+    return dict({k: b[k] for k in ("lg", "league", "country", "cup", "pri", "espn", "ko", "date", "home", "away", "logos", "tbc")}, st=state, hs=n(t["home"]), as_=n(t["away"]))
+
+
 def fixtures(tmp, today, existing, fd_slugs, force=None):
     """existing : matchs deja fournis par football-data ; fd_slugs : slug ESPN -> code football-data."""
     out, seen, tabs, lost = [], set(), {}, {}
@@ -124,8 +132,11 @@ def fixtures(tmp, today, existing, fd_slugs, force=None):
             raw = json.load(f)
         pays, nom = info(raw, s)
         for e in raw.get("events", []):
-            if e["id"] in seen or e.get("status", {}).get("type", {}).get("state") != "pre":
+            if e["id"] in seen or e.get("status", {}).get("type", {}).get("state") not in ("pre", "in", "post"):
                 continue
+            state = e["status"]["type"]["state"]
+            if state != "pre" and (e["date"][:10] != today.isoformat() or e["status"]["type"].get("name") in OFF):
+                continue  # commence ou termine : garde seulement les matchs du jour
             c = e["competitions"][0]
             t = {x["homeAway"]: x for x in c["competitors"]}
             if "home" not in t or "away" not in t:
@@ -159,7 +170,7 @@ def fixtures(tmp, today, existing, fd_slugs, force=None):
             o = [cups.pick(ml.get("home")), cups.pick(ml.get("draw")) or cups.dec((od.get("drawOdds") or {}).get("moneyLine")), cups.pick(ml.get("away"))]
             base = dict(lg=lg, league=nom if not code else None, country=pays, top=False, cup=cup, pri=3 if s in MAJOR else 0, tbc=c.get("timeValid") is False, espn=e["id"], ko=ko.isoformat(), date=ko.strftime("%d/%m/%Y"),
                         time=ko.strftime("%H:%M"), home=home, away=away, cc=None, signal=None, thin=False, stats=dict(h=st("home", home), a=st("away", away)), logos=[t["home"]["team"].get("logo"), t["away"]["team"].get("logo")])
-            if all(x and x > 1 for x in o):
+            if state == "pre" and all(x and x > 1 for x in o):
                 inv = [1 / x for x in o]
                 pm = [x / sum(inv) for x in inv]
                 line = od.get("overUnder")
@@ -179,6 +190,7 @@ def fixtures(tmp, today, existing, fd_slugs, force=None):
                     T = {k: v for k, v in tabs[s].items() if v[2] >= 3}
                     if home not in T or away not in T or cup:
                         lost[nom] = lost.get(nom, 0) + 1
+                        LOST.append(plain(base, state, t))
                         continue
                     g = np.mean([v[0] for v in T.values()]) or 1.3
                     sh = lambda v, n: (v * n + g * 5) / (n + 5)  # retrait vers la moyenne quand peu de matchs

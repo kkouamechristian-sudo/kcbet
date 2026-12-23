@@ -26,7 +26,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r pipeline/requirements.txt
       - name: Calculer pronostics et resultats
-        env:
+        env:  # cle gratuite API-Football, secret du depot
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
         run: python pipeline/update.py
       - name: Enregistrer les donnees

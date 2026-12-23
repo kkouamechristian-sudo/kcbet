@@ -18,7 +18,10 @@ PAYS = {"Algeria": "Algérie", "Angola": "Angola", "Argentina": "Argentine", "Au
         "Russia": "Russie", "Rwanda": "Rwanda", "Saudi-Arabia": "Arabie saoudite", "Scotland": "Écosse", "Senegal": "Sénégal", "Serbia": "Serbie", "Slovakia": "Slovaquie", "Slovenia": "Slovénie",
         "South-Africa": "Afrique du Sud", "South-Korea": "Corée du Sud", "Spain": "Espagne", "Sudan": "Soudan", "Sweden": "Suède", "Switzerland": "Suisse", "Tanzania": "Tanzanie", "Thailand": "Thaïlande",
         "Togo": "Togo", "Tunisia": "Tunisie", "Turkey": "Turquie", "UAE": "Émirats arabes unis", "Uganda": "Ouganda", "Ukraine": "Ukraine", "USA": "États-Unis", "Vietnam": "Viêt Nam", "Wales": "Pays de Galles",
-        "Zambia": "Zambie", "Zimbabwe": "Zimbabwe", "World": "Monde"}
+        "Zambia": "Zambie", "Zimbabwe": "Zimbabwe", "World": "Monde",
+        "Albania": "Albanie", "Azerbaijan": "Azerbaïdjan", "United-Arab-Emirates": "Émirats arabes unis", "Syria": "Syrie", "Lebanon": "Liban", "Jamaica": "Jamaïque", "Burundi": "Burundi", "Armenia": "Arménie",
+        "Georgia": "Géorgie", "Bahrain": "Bahreïn", "Palestine": "Palestine", "Mauritania": "Mauritanie", "Bosnia": "Bosnie", "Macedonia": "Macédoine du Nord", "Montenegro": "Monténégro", "Uzbekistan": "Ouzbékistan"}
+NOMS = {"Friendlies Clubs": "Matchs amicaux de clubs", "Cup": "Coupe", "Super Cup": "Supercoupe", "State Cup": "Coupe", "Emir Cup": "Coupe de l'Émir", "Emperor Cup": "Coupe de l'Empereur", "Türkiye Kupası": "Coupe de Turquie"}
 FIN, OFF = ("FT", "AET", "PEN"), ("PST", "CANC", "ABD", "AWD", "WO")
 
 
@@ -43,11 +46,13 @@ def read(now):
     return out, "; ".join(notes) or "ok"
 
 
-def same(f, home, away, ko):
+def same(f, home, away, ko, amical=False):
     """Meme rencontre : deux noms proches et meme heure a 90 minutes pres."""
     if abs((datetime.fromisoformat(f["ko"]) - ko).total_seconds()) > 5400:
         return False
     a, b = espn.sim(f["home"], home), espn.sim(f["away"], away)
+    if amical and f["lg"] == "E_club.friendly" and max(a, b) >= .75:  # un club ne joue pas deux amicaux a la meme heure
+        return True
     return min(a, b) >= .5 and a + b >= 1.3 or max(a, b) >= .95 and min(a, b) >= .3
 
 
@@ -58,11 +63,11 @@ def extras(raw, known, today):
         lg, fx, t = x["league"], x["fixture"], x["teams"]
         ko = datetime.fromisoformat(fx["date"].replace("Z", "+00:00"))
         h, a, st = t["home"]["name"], t["away"]["name"], fx["status"]["short"]
-        if fx["id"] in seen or ko.date() < today or any(SKIP.search(n) for n in (lg["name"], h, a)) or any(same(f, h, a, ko) for f in known):
+        if fx["id"] in seen or ko.date() < today or any(SKIP.search(n) for n in (lg["name"], h, a)) or any(same(f, h, a, ko, "Friendlies" in lg["name"]) for f in known):
             continue
         seen.add(fx["id"])
         g = x["goals"]
-        out.append(dict(lg=f"A_{lg['id']}", league=lg["name"], country=PAYS.get(lg["country"], lg["country"].replace("-", " ")), cen=lg["country"].replace("-", " "), cup=bool(CUP.search(lg["name"])),
+        out.append(dict(lg=f"A_{lg['id']}", league=NOMS.get(lg["name"], lg["name"]), country=PAYS.get(lg["country"], lg["country"].replace("-", " ")), cen=lg["country"].replace("-", " "), cup=bool(CUP.search(lg["name"])),
                         ko=ko.isoformat(), date=ko.strftime("%d/%m/%Y"), home=h, away=a, logos=[t["home"].get("logo"), t["away"].get("logo")], tbc=st == "TBD",
                         st="post" if st in FIN else "off" if st in OFF else "pre" if st in ("NS", "TBD") else "in", hs=g["home"], as_=g["away"]))
     return out

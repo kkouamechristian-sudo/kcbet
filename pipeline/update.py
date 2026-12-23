@@ -19,6 +19,7 @@ STATE = os.path.join(SITE_DATA, "etat.json")
 REG = os.path.join(SITE_DATA, "registre.json")
 APP = os.path.join(SITE_DATA, "app.json")
 ODDS = os.path.join(SITE_DATA, "cotes.json")
+AF = os.path.join(SITE_DATA, "petits.json")
 BASE = "https://www.football-data.co.uk/"
 CAL = "https://raw.githubusercontent.com/openfootball/football.json/master"
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -100,7 +101,9 @@ def register(reg, fixtures, now):
         hh, mm = (f["time"] or "12:00").split(":")[:2]
         ko = d.replace(hour=int(hh), minute=int(mm), tzinfo=LONDON).astimezone(timezone.utc)
         f["id"] = mid(f)
-        if not f.get("espn"):
+        if f.get("espn") or f.get("af"):
+            ko = datetime.fromisoformat(f["ko"])
+        else:
             f["ko"] = ko.isoformat()
         if f["far"] or f["id"] in known or ko <= now or ko - now > timedelta(days=15):  # trop tot : cote encore fragile
             continue
@@ -111,7 +114,7 @@ def register(reg, fixtures, now):
                         created=now.isoformat(), big=f["market"][i] >= .73,
                         pick=dict(i=i, label=[f["home"], "Nul", f["away"]][i], p=f["market"][i], odds=f["odds"][i],
                                   best=(f.get("max") or f["odds"])[i]), lam=f.get("lam"),
-                        signal=f["signal"], sure=f.get("sure"), dc=f["model"], result=None, void=False))
+                        signal=f["signal"], sure=f.get("sure"), dc=f["model"], result=None, void=False, **({"af": f["af"]} if f.get("af") else {})))
         added += 1
     return added
 
@@ -234,6 +237,20 @@ def settle_espn(reg, now):
     return n
 
 
+def settle_api(reg, raw):
+    """Scores a 90 minutes des petits championnats, lus chez API-Football."""
+    fin, n = apifootball.final90(raw), 0
+    for x in reg:
+        r = fin.get(x.get("af"))
+        if r and not x["result"]:
+            apply(x, r[0], r[1], "api-football")
+            x["void"] = False
+            if r[2] != "FT":
+                x["result"]["et"] = True
+            n += 1
+    return n
+
+
 def stat(rows):
     if not rows:
         return dict(n=0)
@@ -320,14 +337,26 @@ def main():
         begun = {key(f): f for f in load_json(APP, {}).get("fixtures", []) if f.get("ko") and now.date().isoformat() <= f["ko"][:10] and datetime.fromisoformat(f["ko"]) <= now}
         d["fixtures"] = [f for f in d["fixtures"] if key(f) not in begun] + list(begun.values())
         d["fixtures"].sort(key=lambda f: (pdate(f["date"]), f["time"]))
-        reg = load_json(REG, [])
-        added = register(reg, d["fixtures"], now)
-        settled = settle(reg, tmp, now) + settle_espn(reg, now)
         raw, d["af"] = apifootball.read(now)
+        now_state = {x["fixture"]["id"]: apifootball.state(x) for x in raw}
+        for f in d["fixtures"]:
+            f.update(now_state.get(f.get("af"), {}))
         for x in d["autres"]:
             if x["league"] is None:
                 x["country"], x["league"] = L.info(x["lg"])
-        d["autres"] += apifootball.extras(raw, d["fixtures"] + d["autres"], now.date())
+        small = apifootball.extras(raw, d["fixtures"] + d["autres"], now.date())
+        store = load_json(AF, {})
+        if small:
+            store = apifootball.fill(small, store, now)
+            save_json(AF, rnd(store))
+        for x in small:
+            f = apifootball.predict(x, store)
+            (d["fixtures"] if f else d["autres"]).append(f or x)
+        d["fixtures"].sort(key=lambda f: (pdate(f["date"]), f["time"]))
+        print("petits championnats", len(small), "avec cotes", sum(bool(f.get("af") and f["odds"]) for f in d["fixtures"]), "avec moyennes", sum(bool(f.get("moy")) for f in d["fixtures"]), "lectures restantes", apifootball.LEFT)
+        reg = load_json(REG, [])
+        added = register(reg, d["fixtures"], now)
+        settled = settle(reg, tmp, now) + settle_espn(reg, now) + settle_api(reg, raw)
         d["autres"].sort(key=lambda x: x["ko"])
         print("API-Football :", d["af"], len(raw), "lus ; matchs sans pronostic", len(d["autres"]))
         d["logos"] = logos(d["fixtures"], reg)

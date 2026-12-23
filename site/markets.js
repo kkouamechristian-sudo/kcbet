@@ -8,7 +8,24 @@ function scoreCells(lh,la,rho,hg,ag,n){
   out.forEach(c=>c.p/=t);return out}
 function sumIf(c,fn){return c.reduce((s,x)=>s+(fn(x)?x.p:0),0)}
 function poisOver(m,line){let p=1,t=Math.exp(-m);for(let k=0;k<=Math.floor(line);k++){p-=t;t*=m/(k+1)}return Math.max(0,p)}
+/* Buts attendus (restants si hg, ag sont donnes) qui reproduisent les probabilites 1 X 2, et le plus/moins quand il existe. */
+function fitLam(p,hg,ag,line,po,rho,x0){
+  const F=x=>{const c=scoreCells(Math.exp(x[0]),Math.exp(x[1]),rho||0,hg,ag),r=result1x2(c),e=[r[0]-p[0],r[1]-p[1],r[2]-p[2]];if(po!=null)e.push(sumIf(c,k=>k.h+k.a>line)-po);return e};
+  const S=e=>e.reduce((s,v)=>s+v*v,0),cl=v=>Math.max(-5,Math.min(1.6,v));let x=x0?x0.map(v=>cl(Math.log(Math.max(v,.01)))):[.3,.1],e=F(x),m=.01;
+  for(let k=0;k<40&&S(e)>1e-9;k++){const h=1e-3,J=[0,1].map(i=>{const y=[...x];y[i]+=h;return F(y).map((v,j)=>(v-e[j])/h)}),d=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+    const a=d(J[0],J[0])+m,b=d(J[0],J[1]),c=d(J[1],J[1])+m,g0=d(J[0],e),g1=d(J[1],e),D=a*c-b*b||1e-9,y=[cl(x[0]-(c*g0-b*g1)/D),cl(x[1]-(a*g1-b*g0)/D)],n=F(y);
+    if(S(n)<S(e)){const gain=S(e)-S(n);x=y;e=n;m/=4;if(gain<1e-10)break}else{m*=6;if(m>1e3)break}}
+  return[Math.exp(x[0]),Math.exp(x[1])]}
+/* Pari le plus sur : memes regles que pipeline/paris.py */
+function sureOf(f,adj){const c=scoreCells(f.lam[0],f.lam[1],f.rho||0),H=f.home,A=f.away,P=fn=>sumIf(c,fn);
+  const L=[["1","Victoire "+H,x=>x.h>x.a],["X","Match nul",x=>x.h===x.a],["2","Victoire "+A,x=>x.a>x.h],["1X",H+" ou nul",x=>x.h>=x.a],["X2","Nul ou "+A,x=>x.a>=x.h],["12",H+" ou "+A,x=>x.h!==x.a],
+   ["O1.5","Plus de 1,5 but",x=>x.h+x.a>1],["O2.5","Plus de 2,5 buts",x=>x.h+x.a>2],["U2.5","Moins de 2,5 buts",x=>x.h+x.a<3],["U3.5","Moins de 3,5 buts",x=>x.h+x.a<4],
+   ["BTTS","Les deux équipes marquent",x=>x.h&&x.a],["NOBTTS","Pas les deux qui marquent",x=>!(x.h&&x.a)],["HS",H+" marque",x=>x.h>0],["AS",A+" marque",x=>x.a>0]];
+  let b=null;for(const[k,l,fn]of L){const p0=P(fn),p=adj&&adj[k]?Math.min(.99,p0*adj[k].factor):p0;if(p<=.86&&(!b||p>b.p))b={code:k,label:l,p,p0}}
+  if(b)b.odds="1X2".includes(b.code)&&b.code.length===1?f.odds["1X2".indexOf(b.code)]:b.code==="O2.5"?f.ao25:b.code==="U2.5"?f.au25:null;
+  return b}
 function liveCells(f,st){
+  if(st.lam)return{cells:scoreCells(st.lam[0],st.lam[1],0,st.hg,st.ag),lh:st.lam[0],la:st.lam[1]};
   const r=Math.max(0,st.left);
   let lh=f.lam[0]*r,la=f.lam[1]*r;
   if(st.redH){lh*=Math.pow(.75,st.redH);la*=Math.pow(1.25,st.redH)}
@@ -48,4 +65,4 @@ function allMarkets(f,st){
     G.splice(1,0,{t:"Prochain but",rows:[[H,(1-q)*rl/t],["Aucun",q],[A,(1-q)*ra/t]]});
   }
   return G}
-if(typeof module!=="undefined")module.exports={scoreCells,allMarkets,result1x2,liveCells,poisOver};
+if(typeof module!=="undefined")module.exports={scoreCells,allMarkets,result1x2,liveCells,poisOver,fitLam,sureOf};

@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 <style>html,body{margin:0}</style>
 <script>try{var t=localStorage.getItem("kc-theme");if(!t&&matchMedia("(prefers-color-scheme: light)").matches)t="light";document.documentElement.setAttribute("data-theme",t||"dark")}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
 </head>
@@ -190,9 +190,10 @@
         <li><b>Sans compte</b> : kcbet n'enregistre rien sur vous. Vos préférences, votre combiné et votre suivi restent dans votre navigateur.</li>
         <li><b>Avec un compte</b> : nous enregistrons votre adresse e-mail, votre mot de passe chiffré et votre suivi de pronostics, chez notre hébergeur de comptes Supabase. Ces données servent uniquement à vous connecter et à retrouver votre suivi.</li>
         <li><b>Jamais revendues</b> : vos données ne sont ni vendues ni cédées à des annonceurs.</li>
-        <li><b>Effacement</b> : vous pouvez effacer vos pronostics suivis en ligne depuis Mon compte. Pour supprimer tout le compte, écrivez au contact de la page Publicité depuis votre adresse e-mail.</li>
+        <li><b>Effacement</b> : vous pouvez effacer vos pronostics suivis en ligne depuis Mon compte. Le bouton « Supprimer mon compte », au même endroit, efface tout définitivement.</li>
         <li><b>Publicité</b> : si des publicités Google s'affichent, Google peut utiliser des cookies pour les choisir.</li>
         <li><b>Scores en direct</b> : votre navigateur les lit directement chez ESPN, qui reçoit donc votre adresse IP.</li>
+        <li><a href="confidentialite.html">Politique de confidentialité complète</a> · <a href="suppression-compte.html">Supprimer mon compte</a></li>
       </ul>
     </div>
   </section>
@@ -215,7 +216,7 @@
 </div>
 
 <script>
-var BUILD="25";
+var BUILD="26";
 fetch("data/app.json",{cache:"no-cache"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
   window.KC=d;["config.js","i18n.js","markets.js","app.js","live.js","hero.js","ads.js","account.js"].forEach(function(u){var s=document.createElement("script");s.src=u+"?v="+BUILD+"-"+encodeURIComponent(d.generated);s.async=false;document.body.appendChild(s)});
 }).catch(function(){var h=document.querySelector("h1");if(h)h.textContent="Données indisponibles pour le moment. Réessayez dans un instant."});

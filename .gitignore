@@ -2,3 +2,11 @@ __pycache__/
 *.pyc
 .env
 venv/
+
+# Cle de signature et paquets Android : ne jamais publier
+*.keystore
+*.jks
+*.aab
+*.apk
+*signing-key-info*
+play/paquet/

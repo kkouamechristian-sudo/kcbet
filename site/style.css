@@ -195,7 +195,7 @@ nav.tabs{order:3}
 .hero-score{color:var(--accent)}
 .hero-live{font:600 13px var(--mono);color:var(--bad)}
 .hero-mid small{color:var(--muted);font-size:12.5px}
-.hero-cd{color:var(--accent)!important;font-weight:600}
+.hero-cd{max-width:15ch;color:var(--accent)!important;font-weight:600}
 .hero-bar{display:grid;gap:6px}
 .hero-bar .bar{height:8px}
 .hero-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
@@ -271,4 +271,4 @@ td.down,.mv.down{color:var(--good)}td.up,.mv.up{color:var(--bad)}
 
 .search{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:inherit}
 .search:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.time .dt{display:block;font-size:11px;opacity:.75;white-space:nowrap}
+.time .dt{display:block;font:500 11px var(--body);opacity:.75;white-space:nowrap}

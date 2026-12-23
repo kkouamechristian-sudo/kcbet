@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.kcbet.app",
+      "sha256_cert_fingerprints": [
+        "REMPLACER_PAR_SHA256_CLE_DE_SIGNATURE_GOOGLE_PLAY",
+        "REMPLACER_PAR_SHA256_CLE_IMPORTATION"
+      ]
+    }
+  }
+]

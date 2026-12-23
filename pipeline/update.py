@@ -247,6 +247,7 @@ def stats(reg):
     out = dict(pick=stat([(x["pick"]["odds"], x["result"]["pick"]) for x in done]),
                signal=stat([(x["signal"]["odds"], x["result"]["signal"]) for x in done if x["signal"]]),
                big=stat([(x["pick"]["odds"], x["result"]["pick"]) for x in done if x["big"]]), leagues=[])
+    out["since"] = min((x["created"] for x in reg), default=None)
     bb = [x for x in done if x["pick"].get("best")]
     out["pick_best"] = stat([(x["pick"]["best"], x["result"]["pick"]) for x in bb])
     out["pick_same"] = stat([(x["pick"]["odds"], x["result"]["pick"]) for x in bb])

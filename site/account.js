@@ -10,7 +10,7 @@ function accRender(){
   const m=ACC.msg?`<p class="verdict" role="status">${ACC.msg}</p>`:"";
   if(ACC.user){box.innerHTML=`<div class="figures"><div class="fig"><b>${esc(ACC.user.email)}</b><span>${T("Connecté","Signed in")}</span></div><div class="fig"><b>${bets.length}</b><span>${T("pronostics suivis, sauvegardés en ligne","bets in your log, saved online")}</span></div></div>
     <div class="chips"><a class="act" href="#journal" style="text-decoration:none">${T("Ouvrir mon suivi","Open my log")}</a><button class="ghost" type="button" id="acc-out">${T("Se déconnecter","Sign out")}</button><button class="ghost" type="button" id="acc-wipe">${T("Effacer mon suivi en ligne","Erase my online bets")}</button></div>
-    <p class="lead">${T("Pour supprimer complètement votre compte, écrivez-nous depuis votre adresse e-mail : voir la page Confidentialité.","To delete your account completely, write to us from your e-mail address: see the Privacy page.")}</p>${m}`;return}
+    <p class="lead">${T("Supprimer le compte efface aussi votre suivi en ligne. C'est définitif.","Deleting the account also erases your online log. This is permanent.")}</p><div class="chips"><button class="ghost" type="button" id="acc-del">${T("Supprimer mon compte","Delete my account")}</button></div>${m}`;return}
   if(ACC.mode==="recover"){box.innerHTML=`<form class="formgrid" id="acc-form"><label class="field">${T("Nouveau mot de passe","New password")}<input id="acc-pass" type="password" autocomplete="new-password" minlength="8" required></label><button class="act" type="submit">${T("Enregistrer","Save")}</button></form>${m}`;return}
   const up=ACC.mode==="signup",fg=ACC.mode==="forgot";
   box.innerHTML=`<div class="chips" role="tablist"><button class="chip" type="button" data-mode="signup" aria-pressed="${up}">${T("Créer un compte","Create account")}</button><button class="chip" type="button" data-mode="login" aria-pressed="${ACC.mode==="login"}">${T("Se connecter","Sign in")}</button></div>
@@ -42,6 +42,12 @@ $("acc-box").addEventListener("click",async e=>{const m=e.target.closest("[data-
   if(e.target.id==="acc-out"){await ACC.sb.auth.signOut();ACC.msg=T("Vous êtes déconnecté. Votre suivi reste dans ce navigateur.","You are signed out. Your log stays in this browser.");accRender()}
   if(e.target.id==="acc-wipe"){if(!e.target.dataset.sure){e.target.dataset.sure="1";e.target.textContent=T("Confirmer l'effacement","Confirm erase");return}
     const{error}=await ACC.sb.from("journal").delete().eq("user_id",ACC.user.id);ACC.msg=error?T("L'effacement a échoué.","Erasing failed."):T("Votre suivi en ligne est effacé. Celui de ce navigateur reste.","Your online bets are erased. Those in this browser remain.");accRender()}});
+$("acc-box").addEventListener("click",async e=>{const b=e.target.closest("#acc-del");if(!b||!ACC.user)return;
+  if(!b.dataset.sure){b.dataset.sure="1";b.textContent=T("Confirmer : supprimer définitivement","Confirm: delete permanently");return}
+  b.disabled=true;const{error}=await ACC.sb.rpc("supprimer_mon_compte");
+  if(error)ACC.msg=T("La suppression a échoué. Réessayez dans un instant.","Deletion failed. Try again in a moment.");
+  else{await ACC.sb.auth.signOut({scope:"local"}).catch(()=>{});ACC.user=null;ACC.mode="signup";ACC.msg=T("Votre compte et votre suivi en ligne sont supprimés.","Your account and online log are deleted.")}
+  accRender()});
 $("acc-box").addEventListener("submit",async e=>{e.preventDefault();const sb=ACC.sb,mail=$("acc-mail")&&$("acc-mail").value.trim(),pass=$("acc-pass")&&$("acc-pass").value;ACC.msg="";
   const back=location.origin+location.pathname+"#compte";let r;
   if(ACC.mode==="signup"){if(!/^\S+@\S+\.\S+$/.test(mail)){ACC.msg=T("Entrez une adresse e-mail valide.","Enter a valid e-mail address.");return accRender()}

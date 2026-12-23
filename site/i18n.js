@@ -142,7 +142,7 @@ var I18N_RULES=LANG!=="en"?[]:[
  [/^: kcbet n'enregistre rien sur vous.*$/,": kcbet records nothing about you. Your preferences, ticket and log stay in your browser."],
  [/^: nous enregistrons votre adresse e-mail.*$/,": we store your e-mail address, your encrypted password and your betting log with our account host Supabase. This data is only used to sign you in and restore your log."],
  [/^: vos données ne sont ni vendues.*$/,": your data is neither sold nor passed to advertisers."],
- [/^: vous pouvez effacer vos paris en ligne.*$/,": you can erase your online bets from My account. To delete the whole account, write to the contact on the Advertising page from your e-mail address."],
+ [/^: vous pouvez effacer vos pronostics suivis en ligne.*$/,": you can erase your online log from My account. The “Delete my account” button in the same place erases everything permanently."],[/^Politique de confidentialité complète$/,"Full privacy policy"],[/^Supprimer mon compte$/,"Delete my account"],[/^: vous pouvez effacer vos paris en ligne.*$/,": you can erase your online bets from My account. To delete the whole account, write to the contact on the Advertising page from your e-mail address."],
  [/^: si des publicités Google s'affichent.*$/,": if Google ads are shown, Google may use cookies to choose them."],
  [/^: votre navigateur les lit directement chez ESPN.*$/,": your browser reads them directly from ESPN, which therefore receives your IP address."],[/^Voir l'analyse →$/,"See analysis →"],
  [/ · juste /g," · fair "],[/^juste /g,"fair "],[/ marque( ·|$)/g," to score$1"],[/, cote /g,", odds "],[/Résultat : /g,"Result: "],[/ : /g,": "],[/ à (\d)/g," at $1"],

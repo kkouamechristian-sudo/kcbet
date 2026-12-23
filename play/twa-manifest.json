@@ -1,0 +1,25 @@
+{
+  "packageId": "com.kcbet.app",
+  "host": "kkouamechristian-sudo.github.io",
+  "name": "kcbet",
+  "launcherName": "kcbet",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#121F2A",
+  "navigationColor": "#0A131B",
+  "backgroundColor": "#0A131B",
+  "startUrl": "/kcbet/",
+  "iconUrl": "https://kkouamechristian-sudo.github.io/kcbet/icon-512.png",
+  "maskableIconUrl": "https://kkouamechristian-sudo.github.io/kcbet/icon-512.png",
+  "webManifestUrl": "https://kkouamechristian-sudo.github.io/kcbet/manifest.webmanifest",
+  "fullScopeUrl": "https://kkouamechristian-sudo.github.io/kcbet/",
+  "appVersion": "1.0.0",
+  "appVersionCode": 1,
+  "splashScreenFadeOutDuration": 300,
+  "enableNotifications": false,
+  "fallbackType": "customtabs",
+  "signingKey": {
+    "path": "./signing.keystore",
+    "alias": "kcbet"
+  }
+}

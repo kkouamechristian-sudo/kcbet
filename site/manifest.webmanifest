@@ -1,7 +1,7 @@
 {
-  "name": "kcbet",
+  "name": "kcbet, statistiques et pronostics de football",
   "short_name": "kcbet",
-  "description": "Pronostics de football et résultats publiés",
+  "description": "Statistiques, probabilités et scores en direct du football. kcbet ne prend aucun pari.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
@@ -9,7 +9,53 @@
   "background_color": "#0A131B",
   "theme_color": "#121F2A",
   "icons": [
-    
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/kcbet/",
+  "orientation": "portrait",
+  "dir": "ltr",
+  "categories": [
+    "sports"
+  ],
+  "shortcuts": [
+    {
+      "name": "Scores en direct",
+      "short_name": "Direct",
+      "url": "./#direct",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Résultats des pronostics",
+      "short_name": "Résultats",
+      "url": "./#resultats",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }
